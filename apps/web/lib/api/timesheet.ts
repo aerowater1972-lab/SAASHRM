@@ -19,6 +19,12 @@ export interface TimesheetRow {
   total: number;
 }
 
+export interface TimesheetDayWarning {
+  workDate: string;
+  code: 'OVER_24H' | 'FUTURE' | 'LEAVE' | 'HOLIDAY' | 'ABSENT' | 'NO_ATTENDANCE' | 'OVER_ATTENDANCE';
+  message: string;
+}
+
 export interface WeeklyTimesheet {
   weekStart: string;
   weekEnd: string;
@@ -27,6 +33,7 @@ export interface WeeklyTimesheet {
   dayTotals: Record<string, number>;
   grandTotal: number;
   locked: boolean;
+  warnings: TimesheetDayWarning[];
 }
 
 export interface UpsertTimesheetEntryPayload {

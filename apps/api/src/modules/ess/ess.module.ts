@@ -4,6 +4,7 @@ import { memoryStorage } from 'multer';
 import { PrismaModule } from '@common/prisma/prisma.module';
 import { EmployeeModule } from '@modules/employee/employee.module';
 import { AttendanceModule } from '@modules/attendance/attendance.module';
+import { HelpdeskModule } from '@modules/helpdesk/helpdesk.module';
 import { ProfileController, EssK3Controller } from './controllers/profile.controller';
 import { ProfileChangeRequestController } from './controllers/profile-change-request.controller';
 import { DashboardController } from './controllers/dashboard.controller';
@@ -12,14 +13,23 @@ import { LeaveEssController } from './controllers/leave-ess.controller';
 import { PayslipEssController } from './controllers/payslip-ess.controller';
 import { PayrollEssController } from './controllers/payroll-ess.controller';
 import { NotificationEssController } from './controllers/notification-ess.controller';
+import { PushTokenController } from './controllers/push-token.controller';
 import { PreferenceEssController } from './controllers/preference-ess.controller';
 import { EssOnboardingController } from './controllers/onboarding.controller';
+import { OvertimeEssController } from './controllers/overtime-ess.controller';
+import { DirectoryEssController } from './controllers/directory-ess.controller';
+import { LoanEssController } from './controllers/loan-ess.controller';
+import { DocumentEssController } from './controllers/document-ess.controller';
+import { AnnouncementEssController } from './controllers/announcement-ess.controller';
+import { ShiftEssController } from './controllers/shift-ess.controller';
 import { ProfileService } from './services/profile.service';
 import { DashboardService } from './services/dashboard.service';
 import { EssNotificationService } from './services/notification.service';
 import { EssOnboardingService } from './services/onboarding.service';
 import { AttendanceService } from '@modules/attendance/services/attendance.service';
 import { LeaveService } from '@modules/attendance/services/leave.service';
+import { OvertimeService } from '@modules/attendance/services/overtime.service';
+import { ShiftService } from '@modules/attendance/services/shift.service';
 import { PayslipService } from '@modules/payroll/services/payslip.service';
 
 const NOTIFICATION_SWEEP_MS = 60 * 60 * 1000; // BR-05: hourly archive sweep
@@ -29,6 +39,7 @@ const NOTIFICATION_SWEEP_MS = 60 * 60 * 1000; // BR-05: hourly archive sweep
     PrismaModule,
     EmployeeModule,
     AttendanceModule,
+    HelpdeskModule,
     MulterModule.register({
       storage: memoryStorage(),
       limits: { fileSize: 5 * 1024 * 1024, files: 1 },
@@ -49,8 +60,15 @@ const NOTIFICATION_SWEEP_MS = 60 * 60 * 1000; // BR-05: hourly archive sweep
     PayslipEssController,
     PayrollEssController,
     NotificationEssController,
+    PushTokenController,
     PreferenceEssController,
     EssOnboardingController,
+    OvertimeEssController,
+    DirectoryEssController,
+    LoanEssController,
+    DocumentEssController,
+    AnnouncementEssController,
+    ShiftEssController,
   ],
   providers: [
     ProfileService,
@@ -58,6 +76,9 @@ const NOTIFICATION_SWEEP_MS = 60 * 60 * 1000; // BR-05: hourly archive sweep
     EssNotificationService,
     EssOnboardingService,
     PayslipService,
+    AttendanceService,
+    OvertimeService,
+    ShiftService,
   ],
   exports: [
     ProfileService,

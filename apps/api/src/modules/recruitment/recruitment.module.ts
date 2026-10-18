@@ -5,9 +5,13 @@ import { CandidateController } from './controllers/candidate.controller';
 import { ApplicationController } from './controllers/application.controller';
 import { RequisitionController } from './controllers/requisition.controller';
 import { InterviewScorecardController } from './controllers/interview-scorecard.controller';
+import { AssessmentController } from './controllers/assessment.controller';
+import { AssessmentService } from './services/assessment.service';
+import { OverviewController } from './controllers/overview.controller';
 import { JobPostingService } from './services/job-posting.service';
 import { CandidateService } from './services/candidate.service';
 import { ApplicationService } from './services/application.service';
+import { OverviewService } from './services/overview.service';
 import { OnboardingDocumentController } from './controllers/onboarding-document.controller';
 import { OnboardingTaskController } from './controllers/onboarding-task.controller';
 import { CareerPortalController } from './controllers/career-portal.controller';
@@ -27,6 +31,8 @@ const PURGE_INTERVAL_MS = 60 * 60 * 1000; // BR-05 retention sweep every hour
     ApplicationController,
     RequisitionController,
     InterviewScorecardController,
+    AssessmentController,
+    OverviewController,
     OnboardingDocumentController,
     OnboardingTaskController,
     CareerPortalController,
@@ -36,6 +42,8 @@ const PURGE_INTERVAL_MS = 60 * 60 * 1000; // BR-05 retention sweep every hour
     JobPostingService,
     CandidateService,
     ApplicationService,
+    AssessmentService,
+    OverviewService,
     OnboardingService,
     OnboardingTaskService,
     CareerPortalService,
@@ -45,6 +53,8 @@ const PURGE_INTERVAL_MS = 60 * 60 * 1000; // BR-05 retention sweep every hour
     JobPostingService,
     CandidateService,
     ApplicationService,
+    AssessmentService,
+    OverviewService,
     OnboardingService,
     OnboardingTaskService,
     CareerPortalService,

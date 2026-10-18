@@ -21,6 +21,13 @@ export class EnrollBiometricDto {
   @IsOptional()
   @IsString()
   deviceId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Liveness token (WAJIB untuk type=FACE) — hasil POST liveness/verify, membuktikan pengambilan wajah live',
+  })
+  @IsOptional()
+  @IsString()
+  livenessToken?: string;
 }
 
 export class VerifyFaceDto {
@@ -56,6 +63,14 @@ export class AdminEnrollBiometricDto {
   @IsOptional()
   @IsString()
   deviceId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Liveness token milik ADMIN/actor (WAJIB untuk type=FACE bila ENROLL_REQUIRE_LIVENESS_ADMIN aktif) — membuktikan wajah diambil live, bukan foto',
+  })
+  @IsOptional()
+  @IsString()
+  livenessToken?: string;
 }
 
 export class DeviceClockInDto {

@@ -10,6 +10,12 @@ import {
   payExpenseClaim,
   getExpenseClaimItems,
   addExpenseClaimItem,
+  getExpenseClaimPayment,
+  updateExpenseClaimPayment,
+  uploadExpenseClaimReceipt,
+  listExpenseClaimReceipts,
+  fetchExpensePolicies,
+  createExpensePolicy,
   fetchLoans,
   createLoan,
   fetchLoan,
@@ -62,7 +68,7 @@ export function useApproveExpenseClaim() {
 export function useRejectExpenseClaim() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => rejectExpenseClaim(id),
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => rejectExpenseClaim(id, reason),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['expense', 'claims'] }),
   });
 }
@@ -125,4 +131,51 @@ export function useLoanInstallments(id: string) {
 
 export function useLoanAmortizationSchedule(id: string) {
   return useQuery({ queryKey: ['expense', 'loans', id, 'amortization-schedule'], queryFn: () => getLoanAmortizationSchedule(id), enabled: !!id });
+}
+
+export function usePayExpenseClaimWithData() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data?: { paymentMethod?: string; paymentReference?: string; transferToBank?: string; depositorName?: string; transferDate?: string } }) => payExpenseClaim(id, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['expense', 'claims'] }),
+  });
+}
+
+export function useExpenseClaimPayment(id: string) {
+  return useQuery({ queryKey: ['expense', 'claims', id, 'payment'], queryFn: () => getExpenseClaimPayment(id), enabled: !!id });
+}
+
+export function useUpdateExpenseClaimPayment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data: { paymentMethod?: string; paymentReference?: string; transferToBank?: string; depositorName?: string; transferDate?: string } }) => updateExpenseClaimPayment(id, data),
+    onSuccess: (_, { id }) => qc.invalidateQueries({ queryKey: ['expense', 'claims', id] }),
+  });
+}
+
+export function useUploadExpenseClaimReceipt() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ claimId, payload }: { claimId: string; payload: { fileName: string; fileType: string; fileSize: number; fileUrl: string; uploadedBy?: string | null } }) => uploadExpenseClaimReceipt(claimId, payload),
+    onSuccess: (_, { claimId }) => {
+      qc.invalidateQueries({ queryKey: ['expense', 'claims', claimId] });
+      qc.invalidateQueries({ queryKey: ['expense', 'claims', claimId, 'receipts'] });
+    },
+  });
+}
+
+export function useExpenseClaimReceipts(id: string) {
+  return useQuery({ queryKey: ['expense', 'claims', id, 'receipts'], queryFn: () => listExpenseClaimReceipts(id), enabled: !!id });
+}
+
+export function useFetchExpensePolicies() {
+  return useQuery({ queryKey: ['expense', 'policies'], queryFn: () => fetchExpensePolicies() });
+}
+
+export function useCreateExpensePolicy() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { name: string; description?: string; items: { category: string; maxPerClaim?: number; maxPerEmployee?: number }[] }) => createExpensePolicy(data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['expense', 'policies'] }),
+  });
 }

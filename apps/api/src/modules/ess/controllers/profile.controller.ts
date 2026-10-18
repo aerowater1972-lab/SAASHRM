@@ -55,6 +55,13 @@ export class ProfileController {
     return this.profileService.getDocuments(tenantId, employeeId);
   }
 
+  @Get('change-requests')
+  @Permissions('ess:profile:read')
+  @ApiOperation({ summary: 'View own sensitive-field change requests (NPWP/BPJS status)' })
+  getOwnChangeRequests(@TenantId() tenantId: string, @CurrentUser('employeeId') employeeId: string) {
+    return this.profileService.listOwnChangeRequests(tenantId, employeeId);
+  }
+
   @Get('employment')
   @Permissions('ess:profile:read')
   @ApiOperation({ summary: 'Current employment info' })

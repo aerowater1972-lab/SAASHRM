@@ -115,7 +115,7 @@ export const useAttendanceStore = create<AttendanceState>()(
 
       fetchLeaveTypes: async () => {
         try {
-          const leaveTypes = await attendanceApi.getLeaveTypes();
+          const leaveTypes = (await attendanceApi.getLeaveTypes()) as unknown as LeaveType[];
           set({ leaveTypes });
         } catch (error: any) {
           set({ error: error.message });
@@ -124,7 +124,7 @@ export const useAttendanceStore = create<AttendanceState>()(
 
       fetchLeaveBalances: async (year) => {
         try {
-          const leaveBalances = await attendanceApi.getLeaveBalances(year);
+          const leaveBalances = (await attendanceApi.getLeaveBalances(year)) as unknown as LeaveBalance[];
           set({ leaveBalances });
         } catch (error: any) {
           set({ error: error.message });
@@ -134,7 +134,10 @@ export const useAttendanceStore = create<AttendanceState>()(
       fetchLeaveRequests: async (params) => {
         set({ isLoading: true, error: null });
         try {
-          const { data, meta } = await attendanceApi.getLeaveRequests(params);
+          const { data } = (await attendanceApi.getLeaveRequests(params)) as unknown as {
+            data: LeaveRequest[];
+            meta: unknown;
+          };
           set({ leaveRequests: data, isLoading: false });
         } catch (error: any) {
           set({ isLoading: false, error: error.message });
@@ -144,7 +147,7 @@ export const useAttendanceStore = create<AttendanceState>()(
       createLeaveRequest: async (data) => {
         set({ isLoading: true, error: null });
         try {
-          const request = await attendanceApi.createLeaveRequest(data);
+          const request = (await attendanceApi.createLeaveRequest(data)) as unknown as LeaveRequest;
           set((state) => ({
             leaveRequests: [request, ...state.leaveRequests],
             isLoading: false,

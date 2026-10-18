@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { useEssDashboard, useClockIn, useClockOut } from '@/lib/hooks/ess';
-import { useEnrollBiometric, useVerifyFace } from '@/lib/hooks/biometric';
+import { useEnrollBiometric } from '@/lib/hooks/biometric';
 import { fetchMyPpeCompliance } from '@/lib/api/employee-relations';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -12,12 +12,17 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState, EmptyState } from '@/components/ui/data-states';
 import { FaceCapture } from '@/components/biometric/face-capture';
-import { Clock, LogOut, CalendarDays, Wallet, Bell, User, ChevronRight, ScanFace, Loader2, MapPin, ShieldOff, ShieldAlert } from 'lucide-react';
+import { Clock, LogOut, CalendarDays, Wallet, Bell, User, ChevronRight, ScanFace, Loader2, MapPin, ShieldOff, ShieldAlert, Timer, Sun, CreditCard, FileText, Megaphone } from 'lucide-react';
 import { getCurrentGeoFix, GeolocationError } from '@/lib/utils/geolocation';
 
 const menuItems = [
   { href: '/ess/leave', label: 'Cuti', icon: CalendarDays, color: 'text-blue-600' },
   { href: '/ess/expense', label: 'Klaim', icon: Wallet, color: 'text-green-600' },
+  { href: '/ess/overtime', label: 'Lembur', icon: Timer, color: 'text-amber-600' },
+  { href: '/ess/shift-schedule', label: 'Jadwal', icon: Sun, color: 'text-purple-600' },
+  { href: '/ess/loans', label: 'Pinjaman', icon: CreditCard, color: 'text-indigo-600' },
+  { href: '/ess/documents', label: 'Dokumen', icon: FileText, color: 'text-teal-600' },
+  { href: '/ess/announcements', label: 'Pengumuman', icon: Megaphone, color: 'text-rose-600' },
   { href: '/ess/k3', label: 'K3 & SP', icon: ShieldAlert, color: 'text-amber-600' },
   { href: '/ess/profile', label: 'Profil', icon: User, color: 'text-purple-600' },
   { href: '/ess/payslips', label: 'Payslip', icon: Bell, color: 'text-orange-600' },
@@ -39,7 +44,6 @@ export default function EssDashboardPage() {
   const clockInMut = useClockIn();
   const clockOutMut = useClockOut();
   const enrollMut = useEnrollBiometric();
-  const verifyMut = useVerifyFace();
   const [clocking, setClocking] = useState(false);
   const [clockPhase, setClockPhase] = useState<'locating' | 'submitting' | null>(null);
   const [enrollOpen, setEnrollOpen] = useState(false);
@@ -89,11 +93,16 @@ export default function EssDashboardPage() {
     setClocking(false);
   };
 
-  const handleEnrollCapture = async (result: { photo: string; embedding: number[] }) => {
+  const handleEnrollCapture = async (result: {
+    photo: string;
+    embedding: number[];
+    livenessToken?: string;
+  }) => {
     try {
       await enrollMut.mutateAsync({
         type: 'FACE',
         reference: JSON.stringify(result.embedding),
+        livenessToken: result.livenessToken,
       });
       setStatus({ kind: 'ok', msg: 'Wajah berhasil didaftarkan untuk verifikasi.' });
     } catch {
@@ -102,26 +111,38 @@ export default function EssDashboardPage() {
     setEnrollOpen(false);
   };
 
-  const handleFaceClockCapture = async (result: { photo: string; embedding: number[] }) => {
+  const handleFaceClockCapture = async (result: {
+    photo: string;
+    embedding: number[];
+    livenessToken?: string;
+  }) => {
     setStatus(null);
     try {
-      const v = await verifyMut.mutateAsync({ embedding: result.embedding });
-      if (!v.matched) {
-        setStatus({
-          kind: 'err',
-          msg: `Verifikasi wajah gagal (skor ${v.score.toFixed(2)}). Coba lagi atau gunakan cara lain.`,
-        });
-        setFaceClockOpen(false);
-        return;
-      }
+      // Token liveness single-use: cukup untuk SATU pemakaian. Verifikasi wajah
+      // + clock-in/out dilakukan server-side di endpoint clock (FACE), jadi
+      // panggilan verify terpisah di sini dihilangkan agar token tidak terbakar
+      // dua kali.
       if (d?.clockStatus === 'CLOCKED_IN') {
-        await clockOutMut.mutateAsync({ method: 'FACE', embedding: result.embedding, photo: result.photo });
+        await clockOutMut.mutateAsync({
+          method: 'FACE',
+          embedding: result.embedding,
+          photo: result.photo,
+          livenessToken: result.livenessToken,
+        });
       } else {
-        await clockInMut.mutateAsync({ method: 'FACE', embedding: result.embedding, photo: result.photo });
+        await clockInMut.mutateAsync({
+          method: 'FACE',
+          embedding: result.embedding,
+          photo: result.photo,
+          livenessToken: result.livenessToken,
+        });
       }
       setStatus({ kind: 'ok', msg: 'Verifikasi wajah berhasil. Presensi dicatat.' });
-    } catch {
-      setStatus({ kind: 'err', msg: 'Verifikasi wajah gagal.' });
+    } catch (e: any) {
+      setStatus({
+        kind: 'err',
+        msg: e?.response?.data?.message ?? 'Verifikasi wajah gagal.',
+      });
     }
     setFaceClockOpen(false);
   };
@@ -301,12 +322,16 @@ export default function EssDashboardPage() {
         open={enrollOpen}
         onOpenChange={setEnrollOpen}
         onCapture={handleEnrollCapture}
+        requireLiveness
+        facePurpose="ENROLL"
         title="Daftarkan Wajah"
       />
       <FaceCapture
         open={faceClockOpen}
         onOpenChange={setFaceClockOpen}
         onCapture={handleFaceClockCapture}
+        requireLiveness
+        facePurpose={d?.clockStatus === 'CLOCKED_IN' ? 'CLOCK_OUT' : 'CLOCK_IN'}
         title="Verifikasi Wajah"
       />
 

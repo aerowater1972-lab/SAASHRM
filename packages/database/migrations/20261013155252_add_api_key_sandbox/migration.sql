@@ -29,7 +29,13 @@ CREATE TYPE "CompAdjustmentType" AS ENUM ('MERIT', 'PROMOTION', 'MARKET_ADJUST',
 CREATE TYPE "CompAdjustmentStatus" AS ENUM ('PENDING', 'APPROVED', 'REJECTED', 'APPLIED', 'CANCELLED');
 
 -- AlterTable
-ALTER TABLE "WebhookEndpoint" ALTER COLUMN "events" DROP DEFAULT;
+-- Guard: tabel WebhookEndpoint dibuat di migrasi LEBIH AKHIR (20261013180000_webhook_engine).
+-- Dibungkus IF EXISTS agar replay shadow DB (prisma migrate dev) tidak gagal P2021.
+DO $$ BEGIN
+  IF to_regclass('"WebhookEndpoint"') IS NOT NULL THEN
+    ALTER TABLE "WebhookEndpoint" ALTER COLUMN "events" DROP DEFAULT;
+  END IF;
+END $$;
 
 -- CreateTable
 CREATE TABLE "TaskDependency" (

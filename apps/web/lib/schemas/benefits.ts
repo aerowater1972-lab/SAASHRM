@@ -1,5 +1,41 @@
 import { z } from 'zod';
 
+/** Harus sinkron dengan enum `AssetCategory` di schema.prisma / DTO backend. */
+export const ASSET_CATEGORIES = ['LAPTOP', 'PHONE', 'VEHICLE', 'CARD', 'UNIFORM', 'TOOL', 'OTHER'] as const;
+
+export const createAssetRequestSchema = z.object({
+  assetCategory: z.enum(ASSET_CATEGORIES),
+  title: z.string().min(1, 'Judul wajib diisi'),
+  description: z.string().optional(),
+  reason: z.string().optional(),
+  quantity: z.number().int().min(1, 'Jumlah minimal 1').optional(),
+  notes: z.string().optional(),
+});
+export type CreateAssetRequestInput = z.infer<typeof createAssetRequestSchema>;
+
+export const fulfillAssetRequestSchema = z.object({
+  assetId: z.string().min(1, 'Aset wajib dialokasikan'),
+  notes: z.string().optional(),
+});
+export type FulfillAssetRequestInput = z.infer<typeof fulfillAssetRequestSchema>;
+
+export const createAssetTransferSchema = z.object({
+  assetId: z.string().min(1, 'Aset wajib dipilih'),
+  toEmployeeId: z.string().optional(),
+  reason: z.string().optional(),
+  notes: z.string().optional(),
+});
+export type CreateAssetTransferInput = z.infer<typeof createAssetTransferSchema>;
+
+export const createAssetDisposalSchema = z.object({
+  assetId: z.string().min(1, 'Aset wajib dipilih'),
+  disposalDate: z.string().min(1, 'Tanggal pemutusan wajib diisi'),
+  reason: z.string().min(1, 'Alasan pemutusan wajib diisi'),
+  saleAmount: z.number().min(0, 'Nilai penjualan tidak boleh negatif').optional(),
+  notes: z.string().optional(),
+});
+export type CreateAssetDisposalInput = z.infer<typeof createAssetDisposalSchema>;
+
 export const createBenefitSchema = z.object({
   code: z.string().min(1, 'Kode benefit wajib diisi'),
   name: z.string().min(1, 'Nama benefit wajib diisi'),

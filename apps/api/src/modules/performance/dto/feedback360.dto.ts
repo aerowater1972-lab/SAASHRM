@@ -14,6 +14,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { PaginationQueryDto } from '@common/dto/pagination-query.dto';
 import {
   FeedbackReviewerType,
   FeedbackStatus,
@@ -132,7 +133,7 @@ export class ReviewFeedback360Dto {
   flagForFollowUp?: boolean;
 }
 
-export class Feedback360ListQueryDto {
+export class Feedback360ListQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()

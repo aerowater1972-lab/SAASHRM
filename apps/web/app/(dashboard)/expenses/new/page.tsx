@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { getToken } from '@/lib/api';
+import { getToken, api } from '@/lib/api';
 import { useCreateExpenseClaim } from '@/lib/hooks/expense';
 import { expenseClaimSchema, type ExpenseClaimInput } from '@/lib/schemas/expense';
 import { Button } from '@/components/ui/button';
@@ -28,6 +28,10 @@ export default function NewExpensePage() {
     resolver: zodResolver(expenseClaimSchema),
     defaultValues: { title: '', description: '' },
   });
+
+  const [receiptUrls, setReceiptUrls] = useState<string[]>([]);
+  const [paymentData, setPaymentData] = useState<{ paymentMethod?: string; paymentReference?: string; transferToBank?: string; depositorName?: string; transferDate?: string }>({});
+
 
   const token = getToken();
   const employeeId = token ? (() => { try { return JSON.parse(atob(token.split('.')[1])).employeeId; } catch { return null; } })() : null;
@@ -54,6 +58,14 @@ export default function NewExpensePage() {
         title: data.title.trim(),
         description: data.description?.trim() || undefined,
         items: items.map((it) => ({ ...it, amount: Number(it.amount) })),
+        departmentId: data.departmentId,
+        entityId: data.entityId,
+        paymentMethod: paymentData.paymentMethod || data.paymentMethod,
+        paymentReference: paymentData.paymentReference || data.paymentReference || undefined,
+        transferToBank: paymentData.transferToBank || data.transferToBank || undefined,
+        depositorName: paymentData.depositorName || data.depositorName || undefined,
+        transferDate: paymentData.transferDate || data.transferDate || undefined,
+        receiptUrls: receiptUrls.length ? receiptUrls : undefined,
       });
       router.push(`/expenses/${claim.id}`);
     } catch (e: any) {
@@ -100,6 +112,70 @@ export default function NewExpensePage() {
               />
               {form.formState.errors.description && <p className="text-xs text-destructive">{form.formState.errors.description.message}</p>}
             </div>
+
+            <div className="space-y-4 border-t pt-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold">Bukti (receipt)</span>
+                <Button type="button" variant="outline" size="sm" onClick={() => document.getElementById('receipt-file')?.click()}>Unggah Bukti</Button>
+                <input id="receipt-file" type="file" multiple className="hidden" accept="image/*" onChange={(e) => {
+                  const files = e.target.files;
+                  if (!files) return;
+                  (async () => {
+                    for (const file of Array.from(files)) {
+                      try {
+                        const res = await api.upload<{ fileUrl: string }>('/expense/files/upload', file, file.name);
+                        setReceiptUrls(prev => [...prev, res.fileUrl || '']);
+                      } catch (err: any) {
+                        setError(err.message);
+                      }
+                    }
+                  })();
+                  e.target.value = '';
+                }} />
+              </div>
+              {receiptUrls.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {receiptUrls.map((url, i) => <img key={i} src={url} alt={`bukti-${i}`} className="h-14 w-14 object-cover rounded border" />)}
+                </div>
+              )}
+
+            </div>
+
+            <div className="space-y-4 border-t pt-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold">Metode Pembayaran</span>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label>Metode</Label>
+                    <Select value={paymentData.paymentMethod || ''} onValueChange={(v) => setPaymentData(prev => ({ ...prev, paymentMethod: v }))}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="BANK_TRANSFER">Transfer Bank</SelectItem>
+                        <SelectItem value="VOUCHER">Voucher</SelectItem>
+                        <SelectItem value="CASH">Tunai</SelectItem>
+                        <SelectItem value="OTHER">Lainnya</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Referensi</Label>
+                    <Input value={paymentData.paymentReference || ''} onChange={(e) => setPaymentData(prev => ({ ...prev, paymentReference: e.target.value }))} placeholder="Nomor rekening / VA" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Bank tujuan</Label>
+                    <Input value={paymentData.transferToBank || ''} onChange={(e) => setPaymentData(prev => ({ ...prev, transferToBank: e.target.value }))} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Nama penerima</Label>
+                    <Input value={paymentData.depositorName || ''} onChange={(e) => setPaymentData(prev => ({ ...prev, depositorName: e.target.value }))} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Tanggal transfer</Label>
+                    <Input type="date" value={paymentData.transferDate || ''} onChange={(e) => setPaymentData(prev => ({ ...prev, transferDate: e.target.value }))} />
+                  </div>
+                </div>
+              </div>
 
             <Separator />
 

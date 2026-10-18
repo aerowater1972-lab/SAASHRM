@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { hasPermission } from '@/lib/api';
-import { useLeaveRequest, useApproveLeaveRequest, useRejectLeaveRequest, useCancelLeaveRequest, useEscalateLeaveRequest } from '@/lib/hooks/leave';
+import { useLeaveRequest, useApproveLeaveRequest, useRejectLeaveRequest, useCancelLeaveRequest, useEscalateLeaveRequest, useApprovalProgress, useDecideApprovalLevel } from '@/lib/hooks/leave';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -44,12 +44,15 @@ export default function LeaveDetailPage() {
   const rejectLeave = useRejectLeaveRequest();
   const cancelLeave = useCancelLeaveRequest();
   const escalateLeave = useEscalateLeaveRequest();
+  const { data: progress } = useApprovalProgress(id);
+  const decideLevel = useDecideApprovalLevel(id);
   const [actioning, setActioning] = useState(false);
   const [notes, setNotes] = useState('');
   const [actionError, setActionError] = useState('');
 
   const canApprove = hasPermission('leave-requests:approve');
   const isPending = request?.status === 'PENDING';
+  const isMultiLevel = progress?.multiLevel === true;
   const errMsg = (error instanceof Error ? error.message : '') || actionError;
 
   if (isLoading) return <PageSkeleton />;
@@ -90,6 +93,16 @@ export default function LeaveDetailPage() {
     setActioning(true); setActionError('');
     try {
       await escalateLeave.mutateAsync(id);
+      refetch();
+    } catch (e: any) { setActionError(e.message); }
+    finally { setActioning(false); }
+  }
+
+  async function handleDecide(levelId: string, decision: 'approve' | 'reject' | 'skip') {
+    setActioning(true); setActionError('');
+    try {
+      await decideLevel.mutateAsync({ levelId, decision, note: notes.trim() || undefined });
+      setNotes('');
       refetch();
     } catch (e: any) { setActionError(e.message); }
     finally { setActioning(false); }
@@ -152,7 +165,45 @@ export default function LeaveDetailPage() {
         </CardContent>
       </Card>
 
-      {isPending && (
+      {isMultiLevel && isPending && (
+        <Card>
+          <CardHeader className="pb-3"><CardTitle className="text-sm">Approval Berjenjang</CardTitle></CardHeader>
+          <CardContent className="space-y-4">
+            <ul className="space-y-2">
+              {(progress?.routes ?? []).map((r) => (
+                <li key={r.id} className="flex items-center justify-between rounded-md border p-2">
+                  <div>
+                    <p className="text-sm font-medium">{r.level?.name ?? 'Level'}</p>
+                    <p className="text-xs text-muted-foreground">
+                      urutan {r.level?.order ?? '-'} · status {r.status}
+                      {r.note ? ` · ${r.note}` : ''}
+                    </p>
+                  </div>
+                  {r.status === 'pending' && canApprove && (
+                    <div className="flex gap-1">
+                      <Button size="sm" onClick={() => handleDecide(r.level!.id, 'approve')} disabled={actioning}>Setujui</Button>
+                      <Button size="sm" variant="outline" onClick={() => handleDecide(r.level!.id, 'skip')} disabled={actioning}>Lewati</Button>
+                      <Button size="sm" variant="destructive" onClick={() => handleDecide(r.level!.id, 'reject')} disabled={actioning}>Tolak</Button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <div className="space-y-2">
+              <Label>Catatan (opsional)</Label>
+              <textarea aria-label="Catatan approval"
+                rows={2} value={notes}
+                className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Catatan untuk keputusan jenjang ini"
+              />
+            </div>
+            <Button variant="outline" size="sm" onClick={handleCancel} disabled={actioning}>Batalkan Pengajuan</Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {isPending && !isMultiLevel && (
         <Card>
           <CardHeader className="pb-3"><CardTitle className="text-sm">Aksi</CardTitle></CardHeader>
           <CardContent className="space-y-4">

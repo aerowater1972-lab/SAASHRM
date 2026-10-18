@@ -12,6 +12,13 @@ import {
   CreateReviewCycleDto,
   CreateSalaryStructureDto,
   UpdateSalaryStructureDto,
+  CreateAdjustmentMatrixDto,
+  UpdateAdjustmentMatrixDto,
+  CreateEligibilityCriteriaDto,
+  UpdateEligibilityCriteriaDto,
+  CreateBonusDto,
+  UpdateBonusDto,
+  CompChangeLogQueryDto,
 } from './dto/compensation.dto';
 
 /**
@@ -58,6 +65,12 @@ export class CompensationService {
         tenantId,
         jobFamily: dto.jobFamily,
         grade: dto.grade,
+        entityId: dto.entityId ?? null,
+        branchId: dto.branchId ?? null,
+        departmentId: dto.departmentId ?? null,
+        positionId: dto.positionId ?? null,
+        jobLevel: dto.jobLevel ?? null,
+        employmentClass: dto.employmentClass ?? null,
         minSalary: min,
         midSalary: mid,
         maxSalary: max,
@@ -87,6 +100,12 @@ export class CompensationService {
     if (dto.midSalary !== undefined) data.midSalary = Number(dto.midSalary);
     if (dto.maxSalary !== undefined) data.maxSalary = Number(dto.maxSalary);
     if (dto.effectiveDate) data.effectiveDate = this.toDate(dto.effectiveDate);
+    if (dto.entityId !== undefined) data.entityId = dto.entityId;
+    if (dto.branchId !== undefined) data.branchId = dto.branchId;
+    if (dto.departmentId !== undefined) data.departmentId = dto.departmentId;
+    if (dto.positionId !== undefined) data.positionId = dto.positionId;
+    if (dto.jobLevel !== undefined) data.jobLevel = dto.jobLevel;
+    if (dto.employmentClass !== undefined) data.employmentClass = dto.employmentClass;
     const min = Number(data.minSalary ?? existing.minSalary);
     const mid = Number(data.midSalary ?? existing.midSalary);
     const max = Number(data.maxSalary ?? existing.maxSalary);
@@ -217,6 +236,7 @@ export class CompensationService {
         proposedSalary: proposed,
         adjustmentType: (dto.adjustmentType ?? 'MERIT') as any,
         adjustmentPercentage: this.pct(current, proposed),
+        performanceRating: dto.performanceRating ?? null,
         reason: dto.reason ?? null,
         effectiveDate: this.toDate(dto.effectiveDate),
       },
@@ -271,6 +291,7 @@ export class CompensationService {
         proposedSalary: proposed,
         adjustmentType: (it.adjustmentType ?? 'MERIT') as any,
         adjustmentPercentage: this.pct(current, proposed),
+        performanceRating: it.performanceRating ?? null,
         reason: it.reason ?? null,
         effectiveDate,
       });
@@ -450,5 +471,277 @@ export class CompensationService {
       select: { id: true },
     });
     if (!emp) throw new NotFoundException('Employee tidak ditemukan');
+  }
+
+  // ==================== TALPARITY: ADJUSTMENT MATRIX ====================
+
+  async createMatrix(tenantId: string, dto: CreateAdjustmentMatrixDto) {
+    if (Number(dto.minRating) > Number(dto.maxRating)) {
+      throw new BadRequestException('minRating harus <= maxRating');
+    }
+    return (this.prisma as any).compAdjustmentMatrix.create({
+      data: {
+        tenantId,
+        name: dto.name,
+        matrixType: (dto.matrixType ?? 'MERIT') as any,
+        minRating: Number(dto.minRating),
+        maxRating: Number(dto.maxRating),
+        adjustmentPct: Number(dto.adjustmentPct),
+        isActive: dto.isActive ?? true,
+        effectiveDate: this.toDate(dto.effectiveDate),
+      },
+    });
+  }
+
+  async listMatrices(tenantId: string, params?: { matrixType?: string; isActive?: boolean }) {
+    const where: any = { tenantId };
+    if (params?.matrixType) where.matrixType = params.matrixType;
+    if (params?.isActive !== undefined) where.isActive = params.isActive;
+    return (this.prisma as any).compAdjustmentMatrix.findMany({
+      where,
+      orderBy: [{ matrixType: 'asc' }, { minRating: 'asc' }],
+    });
+  }
+
+  async updateMatrix(tenantId: string, id: string, dto: UpdateAdjustmentMatrixDto) {
+    const existing = await (this.prisma as any).compAdjustmentMatrix.findFirst({
+      where: { id, tenantId },
+    });
+    if (!existing) throw new NotFoundException('Adjustment matrix tidak ditemukan');
+    const data: any = {};
+    if (dto.name !== undefined) data.name = dto.name;
+    if (dto.matrixType !== undefined) data.matrixType = dto.matrixType as any;
+    if (dto.minRating !== undefined) data.minRating = Number(dto.minRating);
+    if (dto.maxRating !== undefined) data.maxRating = Number(dto.maxRating);
+    if (dto.adjustmentPct !== undefined) data.adjustmentPct = Number(dto.adjustmentPct);
+    if (dto.isActive !== undefined) data.isActive = dto.isActive;
+    if (dto.effectiveDate) data.effectiveDate = this.toDate(dto.effectiveDate);
+    if (data.minRating !== undefined && data.maxRating !== undefined && data.minRating > data.maxRating) {
+      throw new BadRequestException('minRating harus <= maxRating');
+    }
+    return (this.prisma as any).compAdjustmentMatrix.update({ where: { id }, data });
+  }
+
+  async deleteMatrix(tenantId: string, id: string) {
+    const existing = await (this.prisma as any).compAdjustmentMatrix.findFirst({
+      where: { id, tenantId },
+    });
+    if (!existing) throw new NotFoundException('Adjustment matrix tidak ditemukan');
+    return (this.prisma as any).compAdjustmentMatrix.update({
+      where: { id },
+      data: { isActive: false },
+    });
+  }
+
+  // ==================== TALPARITY: ELIGIBILITY CRITERIA ====================
+
+  async createEligibilityCriteria(tenantId: string, dto: CreateEligibilityCriteriaDto) {
+    return (this.prisma as any).compEligibilityCriteria.create({
+      data: {
+        tenantId,
+        name: dto.name,
+        scope: (dto.scope ?? 'ALL') as any,
+        gradeId: dto.gradeId ?? null,
+        jobFamily: dto.jobFamily ?? null,
+        departmentId: dto.departmentId ?? null,
+        positionId: dto.positionId ?? null,
+        employeeId: dto.employeeId ?? null,
+        minServiceMonths: dto.minServiceMonths ?? null,
+        isActive: dto.isActive ?? true,
+        effectiveFrom: this.toDate(dto.effectiveFrom),
+        effectiveTo: dto.effectiveTo ? this.toDate(dto.effectiveTo) : null,
+      },
+    });
+  }
+
+  async listEligibilityCriterias(tenantId: string, params?: { scope?: string; isActive?: boolean }) {
+    const where: any = { tenantId };
+    if (params?.scope) where.scope = params.scope;
+    if (params?.isActive !== undefined) where.isActive = params.isActive;
+    return (this.prisma as any).compEligibilityCriteria.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async updateEligibilityCriteria(tenantId: string, id: string, dto: UpdateEligibilityCriteriaDto) {
+    const existing = await (this.prisma as any).compEligibilityCriteria.findFirst({
+      where: { id, tenantId },
+    });
+    if (!existing) throw new NotFoundException('Kriteria kelayakan tidak ditemukan');
+    const data: any = {};
+    if (dto.name !== undefined) data.name = dto.name;
+    if (dto.scope !== undefined) data.scope = dto.scope as any;
+    if (dto.gradeId !== undefined) data.gradeId = dto.gradeId;
+    if (dto.jobFamily !== undefined) data.jobFamily = dto.jobFamily;
+    if (dto.departmentId !== undefined) data.departmentId = dto.departmentId;
+    if (dto.positionId !== undefined) data.positionId = dto.positionId;
+    if (dto.employeeId !== undefined) data.employeeId = dto.employeeId;
+    if (dto.minServiceMonths !== undefined) data.minServiceMonths = dto.minServiceMonths;
+    if (dto.isActive !== undefined) data.isActive = dto.isActive;
+    if (dto.effectiveFrom) data.effectiveFrom = this.toDate(dto.effectiveFrom);
+    if (dto.effectiveTo !== undefined) data.effectiveTo = dto.effectiveTo ? this.toDate(dto.effectiveTo) : null;
+    return (this.prisma as any).compEligibilityCriteria.update({ where: { id }, data });
+  }
+
+  async deleteEligibilityCriteria(tenantId: string, id: string) {
+    const existing = await (this.prisma as any).compEligibilityCriteria.findFirst({
+      where: { id, tenantId },
+    });
+    if (!existing) throw new NotFoundException('Kriteria kelayakan tidak ditemukan');
+    return (this.prisma as any).compEligibilityCriteria.update({
+      where: { id },
+      data: { isActive: false },
+    });
+  }
+
+  // ==================== TALPARITY: BONUS MANAGEMENT ====================
+
+  async createBonus(tenantId: string, dto: CreateBonusDto) {
+    await this.ensureEmployee(tenantId, dto.employeeId);
+    if (dto.reviewCycleId) await this.requireCycle(tenantId, dto.reviewCycleId);
+    return (this.prisma as any).compBonus.create({
+      data: {
+        tenantId,
+        employeeId: dto.employeeId,
+        reviewCycleId: dto.reviewCycleId ?? null,
+        bonusType: (dto.bonusType ?? 'PERFORMANCE') as any,
+        amount: Number(dto.amount),
+        currency: dto.currency ?? 'IDR',
+        payoutDate: dto.payoutDate ? this.toDate(dto.payoutDate) : null,
+        status: 'PENDING',
+        reason: dto.reason ?? null,
+      },
+    });
+  }
+
+  async listBonuses(tenantId: string, params?: { employeeId?: string; status?: string; bonusType?: string }) {
+    const where: any = { tenantId };
+    if (params?.employeeId) where.employeeId = params.employeeId;
+    if (params?.status) where.status = params.status;
+    if (params?.bonusType) where.bonusType = params.bonusType;
+    return (this.prisma as any).compBonus.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      include: { employee: { select: { id: true, employeeId: true, fullName: true } } },
+    });
+  }
+
+  async updateBonus(tenantId: string, id: string, dto: UpdateBonusDto) {
+    const existing = await (this.prisma as any).compBonus.findFirst({
+      where: { id, tenantId },
+    });
+    if (!existing) throw new NotFoundException('Bonus tidak ditemukan');
+    const data: any = {};
+    if (dto.status !== undefined) data.status = dto.status as any;
+    if (dto.payoutDate !== undefined) data.payoutDate = dto.payoutDate ? this.toDate(dto.payoutDate) : null;
+    if (dto.paidAt !== undefined) data.paidAt = dto.paidAt ? this.toDate(dto.paidAt) : null;
+    if (dto.reason !== undefined) data.reason = dto.reason;
+    return (this.prisma as any).compBonus.update({ where: { id }, data });
+  }
+
+  async approveBonus(tenantId: string, id: string, userId: string) {
+    const bonus = await (this.prisma as any).compBonus.findFirst({
+      where: { id, tenantId },
+    });
+    if (!bonus) throw new NotFoundException('Bonus tidak ditemukan');
+    if (bonus.status !== 'PENDING') {
+      throw new BadRequestException('Hanya bonus PENDING yang bisa disetujui');
+    }
+    return (this.prisma as any).compBonus.update({
+      where: { id },
+      data: { status: 'APPROVED', approvedBy: userId, approvedAt: new Date() },
+    });
+  }
+
+  async payBonus(tenantId: string, id: string, userId: string) {
+    const bonus = await (this.prisma as any).compBonus.findFirst({
+      where: { id, tenantId },
+    });
+    if (!bonus) throw new NotFoundException('Bonus tidak ditemukan');
+    if (bonus.status !== 'APPROVED') {
+      throw new BadRequestException('Hanya bonus APPROVED yang bisa dibayarkan');
+    }
+    return (this.prisma as any).compBonus.update({
+      where: { id },
+      data: { status: 'PAID', paidAt: new Date(), syncedToPayroll: true, syncedAt: new Date() },
+    });
+  }
+
+  async rejectBonus(tenantId: string, id: string, userId: string) {
+    const bonus = await (this.prisma as any).compBonus.findFirst({
+      where: { id, tenantId },
+    });
+    if (!bonus) throw new NotFoundException('Bonus tidak ditemukan');
+    if (bonus.status !== 'PENDING') {
+      throw new BadRequestException('Hanya bonus PENDING yang bisa ditolak');
+    }
+    return (this.prisma as any).compBonus.update({
+      where: { id },
+      data: { status: 'REJECTED', approvedBy: userId, approvedAt: new Date() },
+    });
+  }
+
+  // ==================== TALPARITY: CHANGE LOG (AUDIT TRAIL) ====================
+
+  async listChangeLogs(tenantId: string, params: CompChangeLogQueryDto) {
+    const where: any = { tenantId };
+    if (params.employeeId) where.employeeId = params.employeeId;
+    if (params.action) where.action = params.action;
+    if (params.from || params.to) {
+      where.changedAt = {};
+      if (params.from) where.changedAt.gte = this.toDate(params.from);
+      if (params.to) where.changedAt.lte = this.toDate(params.to);
+    }
+    const page = Math.max(1, params.page ?? 1);
+    const limit = Math.min(100, Math.max(1, params.limit ?? 50));
+    const [items, total] = await Promise.all([
+      (this.prisma as any).compChangeLog.findMany({
+        where,
+        orderBy: { changedAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      (this.prisma as any).compChangeLog.count({ where }),
+    ]);
+    return { items, total, page, limit };
+  }
+
+  private async logChange(
+    tenantId: string,
+    action: string,
+    opts: {
+      employeeId?: string;
+      structureId?: string;
+      cycleId?: string;
+      adjustmentId?: string;
+      bonusId?: string;
+      fieldName?: string;
+      oldValue?: any;
+      newValue?: any;
+      changedBy: string;
+      reason?: string;
+    },
+  ) {
+    try {
+      await (this.prisma as any).compChangeLog.create({
+        data: {
+          tenantId,
+          employeeId: opts.employeeId ?? null,
+          structureId: opts.structureId ?? null,
+          cycleId: opts.cycleId ?? null,
+          adjustmentId: opts.adjustmentId ?? null,
+          bonusId: opts.bonusId ?? null,
+          action: action as any,
+          fieldName: opts.fieldName ?? null,
+          oldValue: opts.oldValue != null ? JSON.stringify(opts.oldValue) : null,
+          newValue: opts.newValue != null ? JSON.stringify(opts.newValue) : null,
+          changedBy: opts.changedBy,
+          reason: opts.reason ?? null,
+        },
+      });
+    } catch {
+      // change log gagal tidak boleh memblokir transaksi utama
+    }
   }
 }

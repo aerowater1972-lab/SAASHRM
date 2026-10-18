@@ -6,7 +6,7 @@ import { DomainEventType } from '@modules/shared/events/event-registry';
 import { ApplicationStatusDto } from '../dto/application-status.dto';
 import { CreateInterviewDto } from '../dto/create-interview.dto';
 import { InterviewResultDto } from '../dto/interview-result.dto';
-import { CreateOfferDto } from '../dto/create-offer.dto';
+import { CreateOfferDto, SignOfferDto } from '../dto/create-offer.dto';
 import {
   Prisma, ApplicationStatus as PrismaAppStatus, InterviewStatus, OfferStatus, Application } from '@prisma/client';
 import { ApplicationListQueryDto } from '../dto/application-list-query.dto';
@@ -132,7 +132,12 @@ export class ApplicationService {
     return { total, columns };
   }
 
-  async updateStatus(tenantId: string, id: string, dto: ApplicationStatusDto) {
+  async updateStatus(
+    tenantId: string,
+    id: string,
+    dto: ApplicationStatusDto,
+    changedBy?: string,
+  ) {
     const application = await this.findOne(tenantId, id);
     const current = application.status as string;
     const next = dto.status;
@@ -171,6 +176,22 @@ export class ApplicationService {
       },
       tenantId,
     });
+
+    // Activity log (Talenta menu 5): catat transisi status ke AuditLog
+    // lewat konsumer DATA_CHANGED, agar jejak rekrutmen dapat direview.
+    await this.eventBus.publishTyped(
+      DomainEventType.DATA_CHANGED,
+      {
+        module: 'recruitment',
+        entity: 'recruitment.application',
+        entityId: id,
+        action: 'UPDATE_STATUS',
+        changedBy: changedBy || 'system',
+        diff: { old: { status: current }, new: { status: next, justification: dto.justification } },
+        tenantId,
+      },
+      { aggregateId: id, tenantId, userId: changedBy || 'system' },
+    );
 
     // BR-05: a candidate that did not pass the process (rejected) is scheduled
     // for PII purge/anonymization after the configured retention window.
@@ -265,6 +286,7 @@ export class ApplicationService {
     tenantId: string,
     offerId: string,
     action: 'send' | 'accept' | 'reject',
+    changedBy?: string,
   ) {
     const offer = await this.prisma.offer.findFirst({
       where: { id: offerId },
@@ -313,6 +335,21 @@ export class ApplicationService {
       data: updates,
     });
 
+    // Activity log (Talenta menu 5): catat mutasi offer ke AuditLog.
+    await this.eventBus.publishTyped(
+      DomainEventType.DATA_CHANGED,
+      {
+        module: 'recruitment',
+        entity: 'recruitment.offer',
+        entityId: offerId,
+        action: `OFFER_${action.toUpperCase()}`,
+        changedBy: changedBy || 'system',
+        diff: { old: { status: offer.status }, new: { status: updated.status } },
+        tenantId,
+      },
+      { aggregateId: offerId, tenantId, userId: changedBy || 'system' },
+    );
+
     if (action === 'accept') {
       await this.prisma.application.update({
         where: { id: offer.application.id },
@@ -332,6 +369,56 @@ export class ApplicationService {
         tenantId,
       }, { aggregateId: offerId, tenantId });
     }
+
+    return updated;
+  }
+
+  /** Talenta offer e-signature: catat signedAt dan signatureRef setelah offer diterima. */
+  async signOffer(
+    tenantId: string,
+    offerId: string,
+    dto: SignOfferDto,
+    changedBy?: string,
+  ) {
+    const offer = await this.prisma.offer.findFirst({
+      where: { id: offerId },
+      include: {
+        application: {
+          select: { tenantId: true, id: true },
+        },
+      },
+    });
+    if (!offer || offer.application.tenantId !== tenantId) {
+      throw new NotFoundException('Offer not found');
+    }
+    if (offer.status !== OfferStatus.ACCEPTED) {
+      throw new BadRequestException('Only accepted offers can be signed');
+    }
+    if (offer.signedAt) {
+      throw new BadRequestException('Offer already signed');
+    }
+
+    const updated = await this.prisma.offer.update({
+      where: { id: offerId },
+      data: {
+        signedAt: new Date(),
+        signatureRef: dto.signatureRef,
+      },
+    });
+
+    await this.eventBus.publishTyped(
+      DomainEventType.DATA_CHANGED,
+      {
+        module: 'recruitment',
+        entity: 'recruitment.offer',
+        entityId: offerId,
+        action: 'OFFER_SIGNED',
+        changedBy: changedBy || 'system',
+        diff: { old: { signedAt: null, signatureRef: null }, new: { signedAt: updated.signedAt, signatureRef: updated.signatureRef } },
+        tenantId,
+      },
+      { aggregateId: offerId, tenantId, userId: changedBy || 'system' },
+    );
 
     return updated;
   }

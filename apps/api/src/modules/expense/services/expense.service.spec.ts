@@ -46,6 +46,10 @@ describe('ExpenseService', () => {
     },
     user: { findUnique: jest.fn() },
     employee: { findUnique: jest.fn() },
+    receiptAttachment: { findMany: jest.fn() },
+    expensePolicy: { findMany: jest.fn(), findFirst: jest.fn(), create: jest.fn(), findUnique: jest.fn() },
+    expensePolicyItem: { createMany: jest.fn() },
+    expenseClaimHistory: { create: jest.fn() },
   };
 
   const mockClaim = {
@@ -201,6 +205,187 @@ describe('ExpenseService', () => {
       mockPrisma.expenseClaim.update.mockResolvedValue({ ...owned, status: 'APPROVED' });
       const res = await service.approve('default', 'claim-1', 'hr-1', 'ok');
       expect(res.status).toBe('APPROVED');
+    });
+  });
+
+  describe('pay', () => {
+    const paidClaim = {
+      ...mockClaim,
+      status: RequestStatus.APPROVED,
+      paidAt: new Date(),
+      paymentMethod: 'BANK_TRANSFER',
+      paymentReference: 'REF-123',
+      transferToBank: 'BNI',
+      depositorName: 'John Doe',
+      transferDate: new Date('2026-01-01'),
+    };
+
+    it('should pay an approved claim with payment data', async () => {
+      mockPrisma.expenseClaim.findFirst.mockResolvedValue({ ...mockClaim, status: RequestStatus.APPROVED, paidAt: null });
+      mockPrisma.expenseClaim.update.mockResolvedValue(paidClaim);
+
+      const result = await service.pay('default', 'claim-1', {
+        paymentMethod: 'BANK_TRANSFER',
+        paymentReference: 'REF-123',
+        transferToBank: 'BNI',
+        depositorName: 'John Doe',
+        transferDate: '2026-01-01',
+      });
+
+      expect(result.paymentMethod).toBe('BANK_TRANSFER');
+      expect(result.paymentReference).toBe('REF-123');
+      expect(mockPrisma.expenseClaim.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'claim-1' },
+          data: expect.objectContaining({
+            paidAt: expect.any(Date),
+            paymentMethod: 'BANK_TRANSFER',
+            paymentReference: 'REF-123',
+            transferToBank: 'BNI',
+            depositorName: 'John Doe',
+            transferDate: new Date('2026-01-01'),
+          }),
+        }),
+      );
+    });
+
+    it('should throw BadRequestException when paying without paymentMethod', async () => {
+      mockPrisma.expenseClaim.findFirst.mockResolvedValue({ ...mockClaim, status: RequestStatus.APPROVED, paidAt: null });
+      await expect(
+        service.pay('default', 'claim-1', { paymentReference: 'REF-123' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should throw BadRequestException when paying non-approved claim', async () => {
+      mockPrisma.expenseClaim.findFirst.mockResolvedValue({ ...mockClaim, status: RequestStatus.PENDING });
+      await expect(service.pay('default', 'claim-1', { paymentMethod: 'CASH' })).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+  });
+
+  describe('getReceipts', () => {
+    it('should return receipt attachments for a claim', async () => {
+      const receipts = [{ id: 'r-1', claimId: 'claim-1', fileName: 'receipt.jpg', fileUrl: 'http://x/r.jpg' }];
+      mockPrisma.expenseClaim.findFirst.mockResolvedValue(mockClaim);
+      mockPrisma.receiptAttachment.findMany.mockResolvedValue(receipts);
+
+      const result = await service.getReceipts('default', 'claim-1');
+      expect(result).toEqual(receipts);
+      expect(mockPrisma.receiptAttachment.findMany).toHaveBeenCalledWith({
+        where: { claimId: 'claim-1' },
+      });
+    });
+
+    it('should throw NotFoundException when claim does not exist', async () => {
+      mockPrisma.expenseClaim.findFirst.mockResolvedValue(null);
+      await expect(service.getReceipts('default', 'claim-1')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('getPayment', () => {
+    it('should return payment details of a claim', async () => {
+      const claimWithPayment = {
+        ...mockClaim,
+        paymentMethod: 'CASH',
+        paymentReference: 'REF-999',
+        transferToBank: null,
+        depositorName: null,
+        transferDate: null,
+      };
+      mockPrisma.expenseClaim.findFirst.mockResolvedValue(claimWithPayment);
+
+      const result = await service.getPayment('default', 'claim-1');
+      expect(result).toEqual({
+        paymentMethod: 'CASH',
+        paymentReference: 'REF-999',
+        transferToBank: null,
+        depositorName: null,
+        transferDate: null,
+      });
+    });
+
+    it('should throw NotFoundException when claim does not exist', async () => {
+      mockPrisma.expenseClaim.findFirst.mockResolvedValue(null);
+      await expect(service.getPayment('default', 'claim-1')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('updatePayment', () => {
+    it('should update payment details of a draft claim', async () => {
+      const draftClaim = { ...mockClaim, status: 'DRAFT' as any };
+      const updated = { ...draftClaim, paymentMethod: 'CASH', paymentReference: 'REF-777' };
+      mockPrisma.expenseClaim.findFirst.mockResolvedValue(draftClaim);
+      mockPrisma.expenseClaim.update.mockResolvedValue(updated);
+
+      const result = await service.updatePayment('default', 'claim-1', {
+        paymentMethod: 'CASH',
+        paymentReference: 'REF-777',
+      });
+
+      expect(result.paymentMethod).toBe('CASH');
+      expect(result.paymentReference).toBe('REF-777');
+    });
+
+    it('should throw BadRequestException when updating non-draft claim', async () => {
+      mockPrisma.expenseClaim.findFirst.mockResolvedValue({ ...mockClaim, status: RequestStatus.PENDING });
+      await expect(
+        service.updatePayment('default', 'claim-1', { paymentMethod: 'CASH' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should throw NotFoundException when claim does not exist', async () => {
+      mockPrisma.expenseClaim.findFirst.mockResolvedValue(null);
+      await expect(service.updatePayment('default', 'claim-1', { paymentMethod: 'CASH' })).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('listPolicies', () => {
+    it('should return all policies for a tenant', async () => {
+      const policies = [{ id: 'p-1', tenantId: 'default', name: 'Travel Policy', isActive: true }];
+      mockPrisma.expensePolicy.findMany.mockResolvedValue(policies);
+
+      const result = await service.listPolicies('default');
+      expect(result).toEqual(policies);
+      expect(mockPrisma.expensePolicy.findMany).toHaveBeenCalledWith({
+        where: { tenantId: 'default' },
+        orderBy: { effectiveFrom: 'desc' },
+      });
+    });
+
+    it('should filter by isActive when provided', async () => {
+      const policies = [{ id: 'p-1', tenantId: 'default', name: 'Travel Policy', isActive: true }];
+      mockPrisma.expensePolicy.findMany.mockResolvedValue(policies);
+
+      await service.listPolicies('default', true);
+      expect(mockPrisma.expensePolicy.findMany).toHaveBeenCalledWith({
+        where: { tenantId: 'default', isActive: true },
+        orderBy: { effectiveFrom: 'desc' },
+      });
+    });
+  });
+
+  describe('createPolicy', () => {
+    it('should create a policy with items', async () => {
+      const createdPolicy = { id: 'p-1', tenantId: 'default', name: 'Travel Policy', items: [] };
+      mockPrisma.expensePolicy.create.mockResolvedValue(createdPolicy);
+      mockPrisma.expensePolicyItem.createMany.mockResolvedValue({ count: 2 });
+      mockPrisma.expensePolicy.findUnique.mockResolvedValue({ ...createdPolicy, items: [{ category: 'TAXI', maxPerClaim: 200000 }] });
+
+      const result = await service.createPolicy('default', {
+        name: 'Travel Policy',
+        items: [{ category: 'TRAVEL' as any, maxPerClaim: 200000 }],
+      });
+
+      expect(mockPrisma.expensePolicy.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ tenantId: 'default', name: 'Travel Policy' }),
+      });
+      expect(mockPrisma.expensePolicyItem.createMany).toHaveBeenCalledWith({
+        data: [{ policyId: 'p-1', category: 'TRAVEL', maxPerClaim: 200000, maxPerEmployee: 0, description: null }],
+      });
+      expect(result!.items).toHaveLength(1);
     });
   });
 });

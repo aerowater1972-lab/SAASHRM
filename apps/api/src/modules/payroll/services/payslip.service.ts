@@ -1,6 +1,7 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+﻿import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '@common/prisma/prisma.service';
 import { MailService } from '@modules/integrations/services/mail.service';
+import * as crypto from 'crypto';
 
 export interface PayslipViewer {
   employeeId?: string | null;
@@ -127,7 +128,7 @@ export class PayslipService {
       payslipNumber: p.id?.slice(0, 8).toUpperCase() || '',
     };
 
-    // PayrollItem tidak punya kolom `type` — klasifikasikan lewat relasi
+    // PayrollItem tidak punya kolom `type` â€” klasifikasikan lewat relasi
     // component (EARNING/ALLOWANCE/BONUS/OVERTIME/THR = penghasilan,
     // DEDUCTION/BPJS_KES/BPJS_KET/PPH21/LOAN = potongan).
     const itemsWithComponent = await this.prisma.payrollItem.findMany({
@@ -249,6 +250,161 @@ export class PayslipService {
       data: { emailedAt: new Date(), emailTo: to } as any,
     });
     return { mailed: true, to, provider: result.provider, messageId: result.messageId };
+  }
+
+  private encryptPdfWithPassword(pdfBuffer: Buffer, password: string) {
+    const iv = crypto.randomBytes(16);
+    const salt = crypto.randomBytes(16);
+    const key = crypto.pbkdf2Sync(password, salt, 100_000, 32, 'sha256');
+    const cipher = crypto.createCipheriv('aes-256-cbc', key, iv);
+    const ciphertext = Buffer.concat([cipher.update(pdfBuffer), cipher.final()]);
+    const payload = Buffer.concat([iv, salt, ciphertext]);
+    return {
+      data: payload.toString('base64'),
+      iv: iv.toString('base64'),
+      salt: salt.toString('base64'),
+    };
+  }
+
+  async generatePdfWithPassword(
+    tenantId: string,
+    id: string,
+    viewer?: PayslipViewer,
+    password?: string,
+  ) {
+    const pdf = await this.generatePdf(tenantId, id, viewer);
+    const payslip = await this.prisma.payslip.findUnique({ where: { id }, include: { employee: true } });
+    const pass = password ?? payslip?.employee?.employeeId ?? 'slipgaji';
+    const encrypted = this.encryptPdfWithPassword(Buffer.from(pdf.data, 'base64'), pass);
+    const safe = (s: string) => (s || 'slip').replace(/[^A-Za-z0-9-_]+/g, '-');
+    const periodPart = pdf.filename.replace(/^payslip-.*?-/, '').replace(/\.pdf$/, '');
+    return {
+      payslipId: id,
+      filename: `payslip-${safe(payslip?.employeeId ?? '')}-${safe(periodPart)}.pdf`,
+      contentType: 'application/pdf',
+      encrypted: true,
+      data: encrypted.data,
+      iv: encrypted.iv,
+      salt: encrypted.salt,
+      note: 'File PDF terenkripsi AES-256-CBC. Gunakan kata sandi (default NIK karyawan) untuk membuka.',
+    };
+  }
+
+  async bulkSend(
+    tenantId: string,
+    viewer: PayslipViewer,
+    opts: {
+      runId?: string;
+      periodId?: string;
+      employeeIds?: string[];
+      password?: string;
+      sendEmail?: boolean;
+    },
+  ) {
+    const canBulk = (viewer?.permissions ?? []).includes('payroll:run:approve');
+    if (!canBulk) {
+      throw new ForbiddenException('Hanya payroll admin/approver yang boleh distribusi massal slip gaji');
+    }
+
+    const where: any = { tenantId };
+    if (opts.runId) where.runId = opts.runId;
+    if (opts.periodId) where.run = { periodId: opts.periodId };
+    if (opts.employeeIds?.length) where.employeeId = { in: opts.employeeIds };
+
+    const payslips = await this.prisma.payslip.findMany({
+      where,
+      include: { employee: true, run: { include: { period: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (payslips.length === 0) {
+      return { sent: 0, failed: 0, total: 0, details: [] };
+    }
+
+    const results: Array<{
+      payslipId: string;
+      employeeId: string;
+      employeeName: string;
+      email: string | null;
+      status: 'sent' | 'skipped' | 'failed';
+      error?: string;
+    }> = [];
+
+    for (const p of payslips as any[]) {
+      const empEmail = p.employee?.email;
+      if (!empEmail) {
+        results.push({
+          payslipId: p.id,
+          employeeId: p.employeeId,
+          employeeName: p.employee?.fullName ?? '-',
+          email: null,
+          status: 'skipped',
+          error: 'Karyawan tidak punya email terdaftar',
+        });
+        continue;
+      }
+      try {
+        const pdf = await this.generatePdfWithPassword(tenantId, p.id, viewer, opts.password);
+        const fmtRp = (n: unknown) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+        const period = p.run?.period?.name || 'periode berjalan';
+        const subject = `Slip Gaji ${p.employee?.fullName ?? ''} - ${period}`;
+        const text =
+          `Yth. ${p.employee?.fullName ?? 'Bapak/Ibu'},\n\n` +
+          `Slip gaji Anda periode ${period} terlampir pada email ini (PDF dilindungi kata sandi).\n` +
+          `Gaji bersih: ${fmtRp(p.netPay)}\n` +
+          `Kata sandi default: NIK/kode karyawan Anda (${p.employee?.employeeId ?? '-'}).\n\n` +
+          `Dokumen ini rahasia dan hanya untuk Anda. Abaikan bila Anda merasa tidak berhak menerimanya.\n\n` +
+          `Hormat kami,\nHRD`;
+        const result = await this.mail.sendMail({
+          to: empEmail,
+          subject,
+          text,
+          attachments: [
+            {
+              filename: pdf.filename,
+              contentType: pdf.contentType,
+              data: pdf.data,
+            },
+          ],
+        });
+        if (!result.success) {
+          results.push({
+            payslipId: p.id,
+            employeeId: p.employeeId,
+            employeeName: p.employee?.fullName ?? '-',
+            email: empEmail,
+            status: 'failed',
+            error: result.error,
+          });
+          continue;
+        }
+        await this.prisma.payslip.update({
+          where: { id: p.id },
+          data: { emailedAt: new Date(), emailTo: empEmail } as any,
+        });
+        results.push({
+          payslipId: p.id,
+          employeeId: p.employeeId,
+          employeeName: p.employee?.fullName ?? '-',
+          email: empEmail,
+          status: 'sent',
+        });
+      } catch (err) {
+        results.push({
+          payslipId: p.id,
+          employeeId: p.employeeId,
+          employeeName: p.employee?.fullName ?? '-',
+          email: empEmail,
+          status: 'failed',
+          error: (err as Error)?.message ?? String(err),
+        });
+      }
+    }
+
+    const sent = results.filter((r) => r.status === 'sent').length;
+    const failed = results.filter((r) => r.status === 'failed').length;
+    const skipped = results.filter((r) => r.status === 'skipped').length;
+    return { sent, failed, skipped, total: payslips.length, details: results };
   }
 }
 

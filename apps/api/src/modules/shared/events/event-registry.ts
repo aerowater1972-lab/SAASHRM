@@ -2,6 +2,9 @@ export enum DomainEventType {
   // Contract events (Bagian 15 — Consolidated API & Event Contract)
   ATTENDANCE_PERIOD_CLOSED    = 'attendance.period.closed',
   EXPENSE_CLAIM_APPROVED      = 'expense.claim.approved',
+  EXPENSE_CLAIM_SUBMITTED = 'expense.claim.submitted',
+  EXPENSE_CLAIM_REJECTED  = 'expense.claim.rejected',
+  EXPENSE_CLAIM_PAID      = 'expense.claim.paid',
   LOAN_INSTALLMENT_DUE        = 'loan.installment.due',
   EMPLOYEE_BENEFIT_CHANGED    = 'employee.benefit.changed',
   APPLICATION_OFFER_ACCEPTED  = 'application.offer.accepted',
@@ -51,6 +54,24 @@ export const EVENT_REGISTRY: Record<DomainEventType, EventDefinition> = {
     description: 'Expense claim approved → Payroll: employee_id, claim_id, amount, category',
     aggregateType: 'expense',
     expectedPayload: { employeeId: 'string', claimId: 'string', amount: 'number', category: 'string', tenantId: 'string' },
+  },
+  [DomainEventType.EXPENSE_CLAIM_SUBMITTED]: {
+    type: DomainEventType.EXPENSE_CLAIM_SUBMITTED,
+    description: 'Expense claim submitted → Notification: employee & manager',
+    aggregateType: 'expense',
+    expectedPayload: { employeeId: 'string', claimId: 'string', amount: 'number', category: 'string', tenantId: 'string' },
+  },
+  [DomainEventType.EXPENSE_CLAIM_REJECTED]: {
+    type: DomainEventType.EXPENSE_CLAIM_REJECTED,
+    description: 'Expense claim rejected → Notification: employee',
+    aggregateType: 'expense',
+    expectedPayload: { employeeId: 'string', claimId: 'string', amount: 'number', category: 'string', reason: 'string', tenantId: 'string' },
+  },
+  [DomainEventType.EXPENSE_CLAIM_PAID]: {
+    type: DomainEventType.EXPENSE_CLAIM_PAID,
+    description: 'Expense claim paid → Notification: employee',
+    aggregateType: 'expense',
+    expectedPayload: { employeeId: 'string', claimId: 'string', amount: 'number', category: 'string', paymentChannel: 'string', tenantId: 'string' },
   },
   [DomainEventType.LOAN_INSTALLMENT_DUE]: {
     type: DomainEventType.LOAN_INSTALLMENT_DUE,

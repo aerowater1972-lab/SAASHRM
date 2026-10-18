@@ -95,7 +95,7 @@ export const useSyncStore = create<SyncState>()(
                 await api.post('/attendance/overtime-requests', item.payload);
                 break;
               case 'EXPENSE_CLAIM':
-                await api.post('/expense-claims', item.payload);
+                await api.post('/expense/claims', item.payload);
                 break;
               case 'PROFILE_UPDATE':
                 await api.patch('/employees/me', item.payload);

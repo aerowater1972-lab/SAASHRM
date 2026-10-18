@@ -3,13 +3,14 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useEmployees } from '@/lib/hooks/employees';
+import { useEmployees, useExportEmployees, useProfileChangeRequests } from '@/lib/hooks/employees';
+import { exportCsv } from '@/lib/utils/export-csv';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { TableSkeleton, EmptyState, ErrorState } from '@/components/ui/data-states';
-import { Plus, Upload, Download, Search } from 'lucide-react';
+import { Plus, Upload, Download, Search, UserPen } from 'lucide-react';
 
 const statusVariant: Record<string, 'success' | 'warning' | 'secondary'> = {
   ACTIVE: 'success',
@@ -31,6 +32,12 @@ export default function EmployeesPage() {
   const [departmentId, setDepartmentId] = useState<string | undefined>(undefined);
   const [positionId, setPositionId] = useState<string | undefined>(undefined);
   const [gradeId, setGradeId] = useState<string | undefined>(undefined);
+
+  const exportEmployees = useExportEmployees();
+  // Badge jumlah permintaan perubahan sensitif yang menunggu review HR.
+  // 403 untuk tanpa permission employee:update → diam-diam disembunyikan.
+  const { data: pendingRequests } = useProfileChangeRequests('PENDING');
+  const pendingCount = pendingRequests?.length ?? 0;
 
   useEffect(() => {
     const dept = searchParams.get('departmentId') || undefined;
@@ -55,6 +62,21 @@ export default function EmployeesPage() {
   const employees = data?.data ?? [];
   const total = data?.meta?.total ?? 0;
 
+  const handleExport = async () => {
+    try {
+      const rows = await exportEmployees.mutateAsync({
+        q: search || undefined,
+        status: statusFilter || undefined,
+        departmentId,
+        positionId,
+        gradeId,
+      });
+      exportCsv(rows, `karyawan-${new Date().toISOString().slice(0, 10)}`);
+    } catch {
+      /* error diekspos via exportEmployees.isError; ekspor tetap non-blocking */
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -65,16 +87,35 @@ export default function EmployeesPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Link href="/employees/new">
-            <Button>
-              <Plus className="mr-2 h-4 w-4" />
-              Tambah Karyawan
+          <Link href="/employees/change-requests">
+            <Button variant="outline" className="relative">
+              <UserPen className="mr-2 h-4 w-4" />
+              Perubahan Profil
+              {pendingCount > 0 && (
+                <Badge variant="destructive" className="ml-2 px-1.5">
+                  {pendingCount}
+                </Badge>
+              )}
             </Button>
           </Link>
+          <Button
+            variant="outline"
+            onClick={handleExport}
+            disabled={exportEmployees.isPending}
+          >
+            <Download className="mr-2 h-4 w-4" />
+            {exportEmployees.isPending ? 'Mengekspor…' : 'Export CSV'}
+          </Button>
           <Link href="/employees/import">
             <Button variant="outline">
               <Upload className="mr-2 h-4 w-4" />
               Import CSV
+            </Button>
+          </Link>
+          <Link href="/employees/new">
+            <Button>
+              <Plus className="mr-2 h-4 w-4" />
+              Tambah Karyawan
             </Button>
           </Link>
         </div>

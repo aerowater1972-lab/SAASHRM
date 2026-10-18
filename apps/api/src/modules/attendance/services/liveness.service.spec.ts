@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { PrismaService } from '@common/prisma/prisma.service';
 import { LivenessService, LivenessEvent } from './liveness.service';
 
 const TENANT = 't-1';
@@ -12,9 +13,33 @@ const mockConfig = {
     if (key === 'LIVENESS_SECRET') return 'test-liveness-secret';
     if (key === 'LIVENESS_REQUIRE_TOKEN') return 'true';
     if (key === 'LIVENESS_MIN_EVENT_GAP_MS') return 300;
+    // Default 'client' mode → tidak query sesi server (kecuali test khusus).
+    if (key === 'LIVENESS_MODE') return 'client';
     return fallback;
   }),
 };
+
+// DB-backed single-use registry (P0 batch 2). Simulasikan UNIQUE(tokenHash):
+// create kedua dengan hash sama melempar P2002 → ditolak sebagai replay.
+function makePrisma() {
+  const seen = new Set<string>();
+  return {
+    livenessTokenUse: {
+      create: jest.fn(({ data }: any) => {
+        if (seen.has(data.tokenHash)) {
+          const err: any = new Error('Unique constraint failed');
+          err.code = 'P2002';
+          throw err;
+        }
+        seen.add(data.tokenHash);
+        return Promise.resolve({ id: 'use-1', ...data });
+      }),
+    },
+    faceLivenessSession: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
+  };
+}
 
 describe('LivenessService - challenge flow (anti photo-spoof)', () => {
   let service: LivenessService;
@@ -24,6 +49,7 @@ describe('LivenessService - challenge flow (anti photo-spoof)', () => {
       providers: [
         LivenessService,
         { provide: ConfigService, useValue: mockConfig },
+        { provide: PrismaService, useValue: makePrisma() },
       ],
     }).compile();
     service = module.get<LivenessService>(LivenessService);
@@ -45,7 +71,7 @@ describe('LivenessService - challenge flow (anti photo-spoof)', () => {
   it('menukar gerakan yang benar menjadi token yang valid untuk assertToken', () => {
     const ch = service.createChallenge(TENANT, EMP);
     const res = service.verifyChallenge(TENANT, EMP, ch.challengeId, eventsFor(ch.actions));
-    expect(res.token).toMatch(/^\d+\.[0-9a-f]+$/);
+    expect(res.token).toMatch(/^\d+\.[0-9a-f]+\.[0-9a-f]+$/);
     expect(() => service.assertToken(TENANT, EMP, res.token)).not.toThrow();
   });
 
@@ -91,24 +117,27 @@ describe('LivenessService - challenge flow (anti photo-spoof)', () => {
     );
   });
 
-  it('assertToken menolak token tanpa signature / kadaluarsa / salah subjek', () => {
+  it('assertToken menolak token tanpa signature / kadaluarsa / salah subjek', async () => {
     const ch = service.createChallenge(TENANT, EMP);
     const { token } = service.verifyChallenge(TENANT, EMP, ch.challengeId, eventsFor(ch.actions));
 
-    expect(() => service.assertToken(TENANT, EMP, undefined)).toThrow(ForbiddenException);
-    expect(() => service.assertToken(TENANT, EMP, 'garbage')).toThrow(UnauthorizedException);
-    expect(() => service.assertToken(TENANT, EMP, `${Date.now() - 1000}.${'a'.repeat(64)}`)).toThrow(
+    await expect(service.assertToken(TENANT, EMP, undefined)).rejects.toThrow(ForbiddenException);
+    await expect(service.assertToken(TENANT, EMP, 'garbage')).rejects.toThrow(UnauthorizedException);
+    await expect(
+      service.assertToken(TENANT, EMP, `${Date.now() - 1000}.${'a'.repeat(64)}`),
+    ).rejects.toThrow(UnauthorizedException);
+    // Token terikat tenant|employee — ganti subjek → signature tidak cocok.
+    await expect(service.assertToken(TENANT, 'e-other', token)).rejects.toThrow(
       UnauthorizedException,
     );
-    // Token terikat tenant|employee — ganti subjek → signature tidak cocok.
-    expect(() => service.assertToken(TENANT, 'e-other', token)).toThrow(UnauthorizedException);
-    expect(() => service.assertToken(TENANT, EMP, token)).not.toThrow();
+    await expect(service.assertToken(TENANT, EMP, token)).resolves.toBeUndefined();
   });
 
   it('LIVENESS_REQUIRE_TOKEN=false melewati assertToken', async () => {
     const offModule: TestingModule = await Test.createTestingModule({
       providers: [
         LivenessService,
+        { provide: PrismaService, useValue: makePrisma() },
         {
           provide: ConfigService,
           useValue: {
@@ -120,7 +149,25 @@ describe('LivenessService - challenge flow (anti photo-spoof)', () => {
     }).compile();
     const off = offModule.get<LivenessService>(LivenessService);
     expect(off.isRequired).toBe(false);
-    expect(() => off.assertToken(TENANT, EMP, undefined)).not.toThrow();
+    await expect(off.assertToken(TENANT, EMP, undefined)).resolves.toBeUndefined();
+  });
+
+  it('token bersifat SINGLE-USE: pemakaian kedua ditolak (anti replay dalam TTL)', async () => {
+    const ch = service.createChallenge(TENANT, EMP);
+    const { token } = service.verifyChallenge(TENANT, EMP, ch.challengeId, eventsFor(ch.actions));
+    await expect(service.assertToken(TENANT, EMP, token)).resolves.toBeUndefined();
+    await expect(service.assertToken(TENANT, EMP, token)).rejects.toThrow(ForbiddenException);
+  });
+
+  it('token yang dipakai challenge berbeda tetap bisa dipakai sekali (tiap token unik)', async () => {
+    const ch1 = service.createChallenge(TENANT, EMP);
+    const t1 = service.verifyChallenge(TENANT, EMP, ch1.challengeId, eventsFor(ch1.actions)).token;
+    await service.assertToken(TENANT, EMP, t1);
+
+    const ch2 = service.createChallenge(TENANT, EMP);
+    const t2 = service.verifyChallenge(TENANT, EMP, ch2.challengeId, eventsFor(ch2.actions)).token;
+    expect(t2).not.toBe(t1);
+    await expect(service.assertToken(TENANT, EMP, t2)).resolves.toBeUndefined();
   });
 });
 

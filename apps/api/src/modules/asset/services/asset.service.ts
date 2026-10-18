@@ -41,8 +41,10 @@ export class AssetService {
         brand: dto.brand,
         model: dto.model,
         serialNumber: dto.serialNumber,
+        location: dto.location,
         purchaseDate: dto.purchaseDate ? new Date(dto.purchaseDate) : undefined,
         purchasePrice: dto.purchasePrice,
+        warrantyExpiry: dto.warrantyExpiry ? new Date(dto.warrantyExpiry) : undefined,
         condition: dto.condition ?? 'NEW' as any,
         notes: dto.notes,
         qrToken: await this.generateUniqueQrToken(),
@@ -196,6 +198,7 @@ export class AssetService {
       data: {
         ...dto,
         purchaseDate: dto.purchaseDate ? new Date(dto.purchaseDate) : undefined,
+        warrantyExpiry: dto.warrantyExpiry ? new Date(dto.warrantyExpiry) : undefined,
         purchasePrice: dto.purchasePrice,
       },
       include: { assignments: true },

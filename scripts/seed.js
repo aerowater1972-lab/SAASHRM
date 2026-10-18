@@ -83,7 +83,14 @@ async function main() {
   const allPerms = await prisma.permission.findMany();
   for (const role of roles) {
     for (const p of allPerms) {
-      const skip = role.id === 'role-employee' && !['ess', 'employee'].includes(p.module);
+      // Employee: module inti ESS + klaim reimbursement (create/read/update) +
+      // pengajuan & baca permintaan aset (create/read; approve/delete/transfer/disposal
+      // tetap hanya HR/Finance/Super Admin).
+      const employeeAllowed =
+        ['ess', 'employee'].includes(p.module) ||
+        (p.module === 'expense-claims' && ['create', 'read', 'update'].includes(p.action)) ||
+        (p.module === 'assets:request' && ['create', 'read'].includes(p.action));
+      const skip = role.id === 'role-employee' && !employeeAllowed;
       if (skip) continue;
       await prisma.rolePermission.upsert({
         where: { roleId_permissionId: { roleId: role.id, permissionId: p.id } },

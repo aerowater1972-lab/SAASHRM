@@ -9,6 +9,10 @@ function buildPrismaMock() {
     compSalaryStructure: { create: jest.fn(), findMany: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
     compReviewCycle: { create: jest.fn(), findMany: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
     compAdjustment: { create: jest.fn(), createMany: jest.fn(), findMany: jest.fn(), findFirst: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
+    compAdjustmentMatrix: { create: jest.fn(), findMany: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
+    compEligibilityCriteria: { create: jest.fn(), findMany: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
+    compBonus: { create: jest.fn(), findMany: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
+    compChangeLog: { create: jest.fn(), findMany: jest.fn(), count: jest.fn() },
     employee: { findFirst: jest.fn() },
     employment: { findMany: jest.fn(), count: jest.fn(), findFirst: jest.fn() },
   };
@@ -154,5 +158,165 @@ describe('CompensationService (GAP-06 / Epic 2.1)', () => {
   it('CM-05: totalRewards tanpa employee DITOLAK', async () => {
     prisma.employee.findFirst.mockResolvedValue(null);
     await expect(service.totalRewards(TENANT, 'missing')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  // ==================== TALPARITY: ADJUSTMENT MATRIX TESTS ====================
+
+  it('matrix: buat matrix valid', async () => {
+    prisma.compAdjustmentMatrix.create.mockResolvedValue({ id: 'm-1' });
+    const res = await service.createMatrix(TENANT, {
+      name: 'Merit Matrix 2027',
+      matrixType: 'MERIT',
+      minRating: 3.0,
+      maxRating: 3.9,
+      adjustmentPct: 5.0,
+      effectiveDate: '2027-01-01',
+    } as any);
+    expect(res).toEqual({ id: 'm-1' });
+  });
+
+  it('matrix: tolak bila minRating > maxRating', async () => {
+    await expect(
+      service.createMatrix(TENANT, {
+        name: 'Bad Matrix',
+        matrixType: 'MERIT',
+        minRating: 4.0,
+        maxRating: 3.0,
+        adjustmentPct: 5.0,
+        effectiveDate: '2027-01-01',
+      } as any),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('matrix: list matrices', async () => {
+    prisma.compAdjustmentMatrix.findMany.mockResolvedValue([{ id: 'm-1' }]);
+    const res = await service.listMatrices(TENANT, { matrixType: 'MERIT' });
+    expect(res).toEqual([{ id: 'm-1' }]);
+  });
+
+  it('matrix: update matrix', async () => {
+    prisma.compAdjustmentMatrix.findFirst.mockResolvedValue({ id: 'm-1', tenantId: TENANT });
+    prisma.compAdjustmentMatrix.update.mockResolvedValue({ id: 'm-1' });
+    const res = await service.updateMatrix(TENANT, 'm-1', { adjustmentPct: 7.5 } as any);
+    expect(res).toEqual({ id: 'm-1' });
+  });
+
+  it('matrix: update matrix tidak ditemukan DITOLAK', async () => {
+    prisma.compAdjustmentMatrix.findFirst.mockResolvedValue(null);
+    await expect(service.updateMatrix(TENANT, 'missing', {} as any)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('matrix: delete (soft) matrix', async () => {
+    prisma.compAdjustmentMatrix.findFirst.mockResolvedValue({ id: 'm-1', tenantId: TENANT });
+    prisma.compAdjustmentMatrix.update.mockResolvedValue({ id: 'm-1', isActive: false });
+    const res = await service.deleteMatrix(TENANT, 'm-1');
+    expect(res).toEqual({ id: 'm-1', isActive: false });
+  });
+
+  // ==================== TALPARITY: ELIGIBILITY CRITERIA TESTS ====================
+
+  it('eligibility: buat kriteria kelayakan', async () => {
+    prisma.compEligibilityCriteria.create.mockResolvedValue({ id: 'e-1' });
+    const res = await service.createEligibilityCriteria(TENANT, {
+      name: 'Karyawan Tetap E4+',
+      scope: 'GRADE',
+      gradeId: 'g-1',
+      minServiceMonths: 12,
+      effectiveFrom: '2027-01-01',
+    } as any);
+    expect(res).toEqual({ id: 'e-1' });
+  });
+
+  it('eligibility: list kriteria', async () => {
+    prisma.compEligibilityCriteria.findMany.mockResolvedValue([{ id: 'e-1' }]);
+    const res = await service.listEligibilityCriterias(TENANT, { scope: 'GRADE' });
+    expect(res).toEqual([{ id: 'e-1' }]);
+  });
+
+  it('eligibility: update kriteria', async () => {
+    prisma.compEligibilityCriteria.findFirst.mockResolvedValue({ id: 'e-1', tenantId: TENANT });
+    prisma.compEligibilityCriteria.update.mockResolvedValue({ id: 'e-1' });
+    const res = await service.updateEligibilityCriteria(TENANT, 'e-1', { isActive: false } as any);
+    expect(res).toEqual({ id: 'e-1' });
+  });
+
+  it('eligibility: delete (soft) kriteria', async () => {
+    prisma.compEligibilityCriteria.findFirst.mockResolvedValue({ id: 'e-1', tenantId: TENANT });
+    prisma.compEligibilityCriteria.update.mockResolvedValue({ id: 'e-1', isActive: false });
+    const res = await service.deleteEligibilityCriteria(TENANT, 'e-1');
+    expect(res).toEqual({ id: 'e-1', isActive: false });
+  });
+
+  // ==================== TALPARITY: BONUS TESTS ====================
+
+  it('bonus: buat bonus PENDING', async () => {
+    prisma.employee.findFirst.mockResolvedValue({ id: 'emp-1' });
+    prisma.compBonus.create.mockResolvedValue({ id: 'b-1' });
+    const res = await service.createBonus(TENANT, {
+      employeeId: 'emp-1',
+      bonusType: 'PERFORMANCE',
+      amount: 5000000,
+      reason: 'Bonus tahunan',
+    } as any);
+    expect(res).toEqual({ id: 'b-1' });
+  });
+
+  it('bonus: tolak bila employee tidak ditemukan', async () => {
+    prisma.employee.findFirst.mockResolvedValue(null);
+    await expect(
+      service.createBonus(TENANT, { employeeId: 'missing', amount: 100 } as any),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('bonus: list bonuses dengan filter', async () => {
+    prisma.compBonus.findMany.mockResolvedValue([{ id: 'b-1' }]);
+    const res = await service.listBonuses(TENANT, { employeeId: 'emp-1', status: 'PENDING' });
+    expect(res).toEqual([{ id: 'b-1' }]);
+  });
+
+  it('bonus: approve bonus', async () => {
+    prisma.compBonus.findFirst.mockResolvedValue({ id: 'b-1', tenantId: TENANT, status: 'PENDING' });
+    prisma.compBonus.update.mockResolvedValue({ id: 'b-1', status: 'APPROVED' });
+    const res = await service.approveBonus(TENANT, 'b-1', USER);
+    expect(res).toEqual({ id: 'b-1', status: 'APPROVED' });
+  });
+
+  it('bonus: approve non-PENDING DITOLAK', async () => {
+    prisma.compBonus.findFirst.mockResolvedValue({ id: 'b-1', tenantId: TENANT, status: 'APPROVED' });
+    await expect(service.approveBonus(TENANT, 'b-1', USER)).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('bonus: bayarkan bonus APPROVED', async () => {
+    prisma.compBonus.findFirst.mockResolvedValue({ id: 'b-1', tenantId: TENANT, status: 'APPROVED' });
+    prisma.compBonus.update.mockResolvedValue({ id: 'b-1', status: 'PAID' });
+    const res = await service.payBonus(TENANT, 'b-1', USER);
+    expect(res).toEqual({ id: 'b-1', status: 'PAID' });
+  });
+
+  it('bonus: tolak bonus PENDING', async () => {
+    prisma.compBonus.findFirst.mockResolvedValue({ id: 'b-1', tenantId: TENANT, status: 'PENDING' });
+    prisma.compBonus.update.mockResolvedValue({ id: 'b-1', status: 'REJECTED' });
+    const res = await service.rejectBonus(TENANT, 'b-1', USER);
+    expect(res).toEqual({ id: 'b-1', status: 'REJECTED' });
+  });
+
+  // ==================== TALPARITY: CHANGE LOG TESTS ====================
+
+  it('changelog: list change logs dengan pagination', async () => {
+    prisma.compChangeLog.findMany.mockResolvedValue([{ id: 'cl-1' }]);
+    prisma.compChangeLog.count.mockResolvedValue(1);
+    const res = await service.listChangeLogs(TENANT, { page: 1, limit: 10 } as any);
+    expect(res).toEqual({ items: [{ id: 'cl-1' }], total: 1, page: 1, limit: 10 });
+  });
+
+  it('changelog: list dengan filter employee + action', async () => {
+    prisma.compChangeLog.findMany.mockResolvedValue([]);
+    prisma.compChangeLog.count.mockResolvedValue(0);
+    await service.listChangeLogs(TENANT, { employeeId: 'emp-1', action: 'CREATE' } as any);
+    expect(prisma.compChangeLog.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenantId: TENANT, employeeId: 'emp-1', action: 'CREATE' },
+      }),
+    );
   });
 });

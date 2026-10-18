@@ -24,9 +24,9 @@ model Tenant {
   updatedAt      DateTime     @updatedAt
   deletedAt      DateTime?
 
-  parentTenant   Tenant?      @relation("TenantHierarchy", fields: [parentTenantId], references: [id], onDelete: SetNull)
-  childTenants   Tenant[]     @relation("TenantHierarchy")
-  entities       TenantEntity[]
+  parentTenant             Tenant?                     @relation("TenantHierarchy", fields: [parentTenantId], references: [id], onDelete: SetNull)
+  childTenants             Tenant[]                    @relation("TenantHierarchy")
+  entities                 TenantEntity[]
   users                    User[]
   employees                Employee[]
   roles                    Role[]
@@ -48,7 +48,7 @@ model Tenant {
   ppeAssignments           PpeAssignment[]
   tenantBranding           TenantBranding?
   ssoConnection            SsoConnection?
-  accountingConnectors       AccountingConnector[]
+  accountingConnectors     AccountingConnector[]
   governmentReportConfigs  GovernmentReportConfig[]
   locationPings            LocationPing[]
   fieldTerritories         FieldTerritory[]
@@ -68,37 +68,39 @@ model Tenant {
   wfhRequests              WfhRequest[]
   wfhPolicies              WfhPolicy[]
   Alumni                   Alumni[]
-  outsourcingVendors         OutsourcingVendor[]
-  outsourcingContracts       OutsourcingContract[]
-  outsourcedWorkers          OutsourcedWorker[]
-  outsourcedAttendances      OutsourcedAttendance[]
-  outsourcedCostLogs         OutsourcedCostLog[]
-  consentRecords             ConsentRecord[]
-  dataSubjectRequests        DataSubjectRequest[]
-  dataRetentionPolicies      DataRetentionPolicy[]
-  dataProcessingLogs         DataProcessingLog[]
-  ShiftGroup                 ShiftGroup[]
-  helpdeskTickets            HelpdeskTicket[]
-  helpdeskKbArticles         HelpdeskKbArticle[]
-  ebupotSubmissions          EbupotSubmission[]
-  projects                   Project[]
-  tasks                      Task[]
-  taskComments               TaskComment[]
-  taskDependencies           TaskDependency[]
-  forumThreads               ForumThread[]
-  forumComments              ForumComment[]
-  forumReactions             ForumReaction[]
-  forumMentions              ForumMention[]
-  forumReports               ForumReport[]
+  outsourcingVendors       OutsourcingVendor[]
+  outsourcingContracts     OutsourcingContract[]
+  outsourcedWorkers        OutsourcedWorker[]
+  outsourcedAttendances    OutsourcedAttendance[]
+  outsourcedCostLogs       OutsourcedCostLog[]
+  consentRecords           ConsentRecord[]
+  dataSubjectRequests      DataSubjectRequest[]
+  dataRetentionPolicies    DataRetentionPolicy[]
+  dataProcessingLogs       DataProcessingLog[]
+  ShiftGroup               ShiftGroup[]
+  helpdeskTickets          HelpdeskTicket[]
+  helpdeskKbArticles       HelpdeskKbArticle[]
+  customDashboards         CustomDashboard[]
+  dashboardWidgets         DashboardWidget[]
+  ebupotSubmissions        EbupotSubmission[]
+  projects                 Project[]
+  tasks                    Task[]
+  taskComments             TaskComment[]
+  taskDependencies         TaskDependency[]
+  forumThreads             ForumThread[]
+  forumComments            ForumComment[]
+  forumReactions           ForumReaction[]
+  forumMentions            ForumMention[]
+  forumReports             ForumReport[]
   // Compensation Management Extensions (GAP-06)
-  compAdjustmentMatrices     CompAdjustmentMatrix[]
-  compEligibilityCriterias   CompEligibilityCriteria[]
-  compBonuses                CompBonus[]
-  compChangeLogs             CompChangeLog[]
-  compSalaryStructures       CompSalaryStructure[]
-  compReviewCycles           CompReviewCycle[]
-  compAdjustments            CompAdjustment[]
-  timesheetEntries           TimesheetEntry[]
+  compAdjustmentMatrices   CompAdjustmentMatrix[]
+  compEligibilityCriterias CompEligibilityCriteria[]
+  compBonuses              CompBonus[]
+  compChangeLogs           CompChangeLog[]
+  compSalaryStructures     CompSalaryStructure[]
+  compReviewCycles         CompReviewCycle[]
+  compAdjustments          CompAdjustment[]
+  timesheetEntries         TimesheetEntry[]
 }
 
 model TenantEntity {
@@ -115,7 +117,7 @@ model TenantEntity {
   npwp       String? // NPWP badan per entitas (multi-NPWP: tiap PT/Cabang punya NPWP sendiri)
   npwpName   String? // Nama wajib pajak sesuai NPWP
   kppCode    String? // Kode KPP terdaftar
-  createdAt  DateTime @default(now())
+  createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
   deletedAt  DateTime?
 
@@ -169,26 +171,27 @@ model User {
   successionCandidatesAdded  SuccessionCandidate[] @relation("succession_candidate_adder")
 
   // HR Helpdesk (GAP-02)
-  helpdeskTicketsAssigned    HelpdeskTicket[]   @relation("helpdesk_assignee")
-  helpdeskComments           HelpdeskComment[]
-  helpdeskKbArticlesCreated  HelpdeskKbArticle[]
+  helpdeskTicketsAssigned   HelpdeskTicket[]    @relation("helpdesk_assignee")
+  helpdeskComments          HelpdeskComment[]
+  helpdeskKbArticlesCreated HelpdeskKbArticle[]
   // e-Bupot / Coretax (GAP-05)
-  ebupotSubmissionsCreated   EbupotSubmission[] @relation("ebupot_creator")
+  ebupotSubmissionsCreated  EbupotSubmission[]  @relation("ebupot_creator")
   // Task & Project Management (GAP-02)
-  projectsOwned                Project[]           @relation("project_owner")
-  tasksReported                Task[]              @relation("task_reporter")
-  taskComments                 TaskComment[]
+  projectsOwned             Project[]           @relation("project_owner")
+  tasksReported             Task[]              @relation("task_reporter")
+  taskComments              TaskComment[]
   // Internal Communication Hub / Forum (GAP-03)
-  forumThreadsCreated          ForumThread[]
-  forumCommentsCreated         ForumComment[]
-  forumReactionsGiven          ForumReaction[]
-  forumReportsCreated          ForumReport[]        @relation("forum_reporter")
-  forumReportsReviewed         ForumReport[]        @relation("forum_reviewer")
+  forumThreadsCreated       ForumThread[]
+  createdDashboards         CustomDashboard[]
+  forumCommentsCreated      ForumComment[]
+  forumReactionsGiven       ForumReaction[]
+  forumReportsCreated       ForumReport[]       @relation("forum_reporter")
+  forumReportsReviewed      ForumReport[]       @relation("forum_reviewer")
   // Compensation Management (GAP-06)
-  compReviewCyclesCreated      CompReviewCycle[]    @relation("comp_cycle_creator")
-  compReviewCyclesApproved     CompReviewCycle[]    @relation("comp_cycle_approver")
-  compAdjustmentsApproved      CompAdjustment[]     @relation("comp_adjustment_approver")
-  compBonusesApproved          CompBonus[]          @relation("comp_bonus_approver")
+  compReviewCyclesCreated   CompReviewCycle[]   @relation("comp_cycle_creator")
+  compReviewCyclesApproved  CompReviewCycle[]   @relation("comp_cycle_approver")
+  compAdjustmentsApproved   CompAdjustment[]    @relation("comp_adjustment_approver")
+  compBonusesApproved       CompBonus[]         @relation("comp_bonus_approver")
 
   @@unique([tenantId, email])
 }
@@ -206,22 +209,22 @@ model RefreshTokenBlacklist {
 // Enterprise SSO (SAML 2.0) connection per tenant. One IdP per tenant.
 // The IdP x509 cert is stored as provided by the customer's IdP metadata.
 model SsoConnection {
-  id              String   @id @default(uuid())
-  tenantId        String   @unique
-  provider        String   @default("SAML") // SAML | OIDC
-  entryPoint      String?  // SAML: IdP SSO URL; OIDC: authorization endpoint
-  issuer          String?  // SAML: SP entity ID; OIDC: client ID
-  cert            String?  @db.Text // SAML: IdP signing cert; OIDC: unused
-  nameIdFormat    String?  @default("urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress")
-  clientSecret    String?  // OIDC: client secret (encrypted at rest)
-  tokenEndpoint   String?  // OIDC: token endpoint
+  id               String   @id @default(uuid())
+  tenantId         String   @unique
+  provider         String   @default("SAML") // SAML | OIDC
+  entryPoint       String? // SAML: IdP SSO URL; OIDC: authorization endpoint
+  issuer           String? // SAML: SP entity ID; OIDC: client ID
+  cert             String?  @db.Text // SAML: IdP signing cert; OIDC: unused
+  nameIdFormat     String?  @default("urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress")
+  clientSecret     String? // OIDC: client secret (encrypted at rest)
+  tokenEndpoint    String? // OIDC: token endpoint
   userInfoEndpoint String? // OIDC: userinfo endpoint
-  jwksUri         String?  // OIDC: JWKS URI for token validation
-  discoveryUrl    String?  // OIDC: discovery endpoint
-  scopes          String[] @default(["openid", "email", "profile"]) // OIDC scopes
-  enabled         Boolean  @default(true)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  jwksUri          String? // OIDC: JWKS URI for token validation
+  discoveryUrl     String? // OIDC: discovery endpoint
+  scopes           String[] @default(["openid", "email", "profile"]) // OIDC scopes
+  enabled          Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 }
@@ -320,43 +323,43 @@ enum AccountingConnectorType {
 }
 
 model AccountingConnector {
-  id              String                   @id @default(uuid())
+  id              String                  @id @default(uuid())
   tenantId        String
   name            String
   type            AccountingConnectorType
-  status          IntegrationStatus        @default(ACTIVE)
-  credentials     String                   // encrypted JSON
-  config          Json                     @default("{}")
+  status          IntegrationStatus       @default(ACTIVE)
+  credentials     String // encrypted JSON
+  config          Json                    @default("{}")
   lastSyncAt      DateTime?
   lastErrorAt     DateTime?
   errorMessage    String?
-  syncPayroll     Boolean                  @default(true)
-  syncExpense     Boolean                  @default(false)
-  syncAsset       Boolean                  @default(false)
-  chartOfAccounts Json?                    // mapped account codes
-  createdAt       DateTime                 @default(now())
-  updatedAt       DateTime                 @updatedAt
+  syncPayroll     Boolean                 @default(true)
+  syncExpense     Boolean                 @default(false)
+  syncAsset       Boolean                 @default(false)
+  chartOfAccounts Json? // mapped account codes
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  syncLogs        AccountingSyncLog[]
+  tenant   Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  syncLogs AccountingSyncLog[]
 
   @@unique([tenantId, name])
 }
 
 model AccountingSyncLog {
-  id              String              @id @default(uuid())
-  connectorId     String
-  connector       AccountingConnector @relation(fields: [connectorId], references: [id], onDelete: Cascade)
-  syncType        String              // PAYROLL, EXPENSE, ASSET, MANUAL
-  status          SyncStatus          @default(PENDING)
-  recordsTotal    Int                 @default(0)
-  recordsSuccess  Int                 @default(0)
-  recordsFailed   Int                 @default(0)
-  errorDetails    Json?
-  startedAt       DateTime            @default(now())
-  completedAt     DateTime?
-  payload         Json?
-  response        Json?
+  id             String              @id @default(uuid())
+  connectorId    String
+  connector      AccountingConnector @relation(fields: [connectorId], references: [id], onDelete: Cascade)
+  syncType       String // PAYROLL, EXPENSE, ASSET, MANUAL
+  status         SyncStatus          @default(PENDING)
+  recordsTotal   Int                 @default(0)
+  recordsSuccess Int                 @default(0)
+  recordsFailed  Int                 @default(0)
+  errorDetails   Json?
+  startedAt      DateTime            @default(now())
+  completedAt    DateTime?
+  payload        Json?
+  response       Json?
 
   @@index([connectorId, startedAt])
 }
@@ -374,8 +377,8 @@ enum SyncStatus {
 // =======================================================================
 
 enum GovernmentReportType {
-  DJP_SPT_1721_A1    // Annual tax return for employees
-  DJP_SPT_1721_A2    // Annual tax return for non-employees
+  DJP_SPT_1721_A1 // Annual tax return for employees
+  DJP_SPT_1721_A2 // Annual tax return for non-employees
   DJP_EBUPOT_UNIFIKASI // eBupot Unifikasi (PPh 23/26)
   DJP_SPT_MASA_PPH21 // Monthly PPh 21
   DJP_SPT_MASA_PPH23 // Monthly PPh 23
@@ -383,10 +386,10 @@ enum GovernmentReportType {
   BPJS_KESEHATAN_IURAN // BPJS Kesehatan iuran report
   BPJS_KETENAGAKERJAAN_IURAN // BPJS Ketenagakerjaan iuran report
   BPJS_KETENAGAKERJAAN_JHT // JHT claim report
-  BPJS_KETENAGAKERJAAN_JP  // JP report
-  BPJS_KETENAGAKERJAAN_KP  // KP report
+  BPJS_KETENAGAKERJAAN_JP // JP report
+  BPJS_KETENAGAKERJAAN_KP // KP report
   SIPP_LAPORAN_TENAGA_KERJA // SIPP manpower report
-  SIPP_LAPORAN_UPAH       // SIPP wage report
+  SIPP_LAPORAN_UPAH // SIPP wage report
   CUSTOM
 }
 
@@ -401,51 +404,51 @@ enum GovernmentReportStatus {
 }
 
 model GovernmentReportConfig {
-  id              String                   @id @default(uuid())
+  id              String               @id @default(uuid())
   tenantId        String
   reportType      GovernmentReportType
   name            String
-  status          IntegrationStatus        @default(ACTIVE)
-  credentials     String                   // encrypted JSON
-  config          Json                     @default("{}")
-  schedule        Json?                    // cron expression, timezone
+  status          IntegrationStatus    @default(ACTIVE)
+  credentials     String // encrypted JSON
+  config          Json                 @default("{}")
+  schedule        Json? // cron expression, timezone
   lastGeneratedAt DateTime?
   lastSubmittedAt DateTime?
-  createdAt       DateTime                 @default(now())
-  updatedAt       DateTime                 @updatedAt
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
 
-  tenant      Tenant                @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  reports     GovernmentReport[]
+  tenant  Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  reports GovernmentReport[]
 
   @@unique([tenantId, reportType, name])
 }
 
 model GovernmentReport {
-  id              String                      @id @default(uuid())
-  configId        String
-  config          GovernmentReportConfig      @relation(fields: [configId], references: [id], onDelete: Cascade)
-  periodStart     DateTime
-  periodEnd       DateTime
-  status          GovernmentReportStatus      @default(DRAFT)
-  filePath        String?
-  fileName        String?
-  fileSize        Int?
-  fileHash        String?
+  id               String                 @id @default(uuid())
+  configId         String
+  config           GovernmentReportConfig @relation(fields: [configId], references: [id], onDelete: Cascade)
+  periodStart      DateTime
+  periodEnd        DateTime
+  status           GovernmentReportStatus @default(DRAFT)
+  filePath         String?
+  fileName         String?
+  fileSize         Int?
+  fileHash         String?
   validationErrors Json?
-  submissionToken String?
-  submissionRef   String?
-  submittedAt     DateTime?
-  acceptedAt      DateTime?
-  rejectedAt      DateTime?
-  errorMessage    String?
-  payload         Json?
-  response        Json?
-  revisionOfId    String? // pembetulan atas laporan ini (null = SPT normal/ke-0)
-  revisionOf      GovernmentReport?  @relation("ReportRevision", fields: [revisionOfId], references: [id], onDelete: SetNull)
-  revisions       GovernmentReport[] @relation("ReportRevision")
-  revisionNo      Int                @default(0) // 0 = normal, 1..n = pembetulan ke-n
-  createdAt       DateTime                    @default(now())
-  updatedAt       DateTime                    @updatedAt
+  submissionToken  String?
+  submissionRef    String?
+  submittedAt      DateTime?
+  acceptedAt       DateTime?
+  rejectedAt       DateTime?
+  errorMessage     String?
+  payload          Json?
+  response         Json?
+  revisionOfId     String? // pembetulan atas laporan ini (null = SPT normal/ke-0)
+  revisionOf       GovernmentReport?      @relation("ReportRevision", fields: [revisionOfId], references: [id], onDelete: SetNull)
+  revisions        GovernmentReport[]     @relation("ReportRevision")
+  revisionNo       Int                    @default(0) // 0 = normal, 1..n = pembetulan ke-n
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
 
   @@index([configId, periodStart, periodEnd])
   @@index([status, createdAt])
@@ -618,6 +621,8 @@ model Employee {
   attendanceRecords              AttendanceRecord[]
   biometricCredentials           BiometricCredential[]
   rosterEntries                  RosterEntry[]
+  swapRequestsSent               ShiftSwapRequest[]          @relation("SwapRequester")
+  swapRequestsReceived           ShiftSwapRequest[]          @relation("SwapTarget")
   overtimeRequests               OvertimeRequest[]
   overtimeRecords                OvertimeRecord[]
   leaveRequests                  LeaveRequest[]
@@ -628,6 +633,16 @@ model Employee {
   goalsApproved                  Goal[]                      @relation("goal_approver")
   expenseClaims                  ExpenseClaim[]
   assetAssignments               AssetAssignment[]
+  assetMaintenanceRequests       AssetMaintenanceRequest[]
+  assetMaintenanceApprovals      AssetMaintenanceRequest[]   @relation("AssetMaintenanceApprover")
+  assetRequestsCreated           AssetRequest[]              @relation("AssetRequestRequester")
+  assetRequestsApproved          AssetRequest[]              @relation("AssetRequestApprover")
+  assetTransfersFrom             AssetTransfer[]             @relation("AssetTransferFrom")
+  assetTransfersTo               AssetTransfer[]             @relation("AssetTransferTo")
+  assetTransfersCreated          AssetTransfer[]             @relation("AssetTransferRequester")
+  assetTransfersApproved         AssetTransfer[]             @relation("AssetTransferApprover")
+  assetDisposalsCreated          AssetDisposal[]             @relation("AssetDisposalRequester")
+  assetDisposalsApproved         AssetDisposal[]             @relation("AssetDisposalApprover")
   employeeBenefits               EmployeeBenefit[]
   loans                          Loan[]
   resignationRequests            ResignationRequest[]
@@ -669,7 +684,6 @@ model Employee {
   workLocation                   WorkLocation?               @relation(fields: [workLocationId], references: [id], onDelete: Restrict)
   isFieldWorker                  Boolean                     @default(false)
   locationPings                  LocationPing[]
-  fieldTerritory                 FieldTerritory?
   territoryViolations            TerritoryViolation[]
   talentPoolMemberships          TalentPoolMember[]
   successionPlansIncumbent       SuccessionPlan[]            @relation("succession_incumbent")
@@ -686,15 +700,17 @@ model Employee {
   helpdeskComments               HelpdeskComment[]
   ebupotSubmissions              EbupotSubmission[]
   // Task & Project Management (GAP-02)
-  projectMemberships           ProjectMember[]
-  tasksAssigned                Task[]                 @relation("task_assignee")
-  taskComments                 TaskComment[]
-  forumMentionsReceived        ForumMention[]
+  projectMemberships             ProjectMember[]
+  tasksAssigned                  Task[]                      @relation("task_assignee")
+  taskComments                   TaskComment[]
+  forumMentionsReceived          ForumMention[]
   // Compensation Management (GAP-06)
-  compAdjustments              CompAdjustment[]
-  compBonuses                  CompBonus[]
+  compAdjustments                CompAdjustment[]
+  compBonuses                    CompBonus[]
   // Timesheet (attendance x tasks) — gap parity Talenta
-  timesheetEntries             TimesheetEntry[]
+  timesheetEntries               TimesheetEntry[]
+  // Live tracking: wilayah kerja lapangan per karyawan
+  fieldTerritories               FieldTerritory[]
 
   @@unique([tenantId, employeeId])
   @@unique([tenantId, email])
@@ -814,23 +830,24 @@ model Department {
   cutOffTime         String? // HH:mm format, department-level clock-in cut-off
   cutOffGraceMinutes Int        @default(15) // grace minutes for late clock-in
 
-  organization            Organization             @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  entity                  TenantEntity?            @relation(fields: [entityId], references: [id], onDelete: Restrict)
-  parent                  Department?              @relation("DeptHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
-  children                Department[]             @relation("DeptHierarchy")
-  positions               Position[]
-  benefitEligibilityRules BenefitEligibilityRule[]
-  calibrationSessions     CalibrationSession[]
-  requisitions            JobRequisition[]
-  movementRequestsAsNew   MovementRequest[]        @relation("DeptMovementRequests")
-  employments             Employment[]
-  documents               Document[]
-  successionPlans         SuccessionPlan[]
-  projects                Project[]
-  forumThreads              ForumThread[]
-  compStructuresAsBranch  CompSalaryStructure[]   @relation("CompStructureBranch")
-  compStructuresAsDept    CompSalaryStructure[]   @relation("CompStructureDepartment")
+  organization             Organization              @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  entity                   TenantEntity?             @relation(fields: [entityId], references: [id], onDelete: Restrict)
+  parent                   Department?               @relation("DeptHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children                 Department[]              @relation("DeptHierarchy")
+  positions                Position[]
+  benefitEligibilityRules  BenefitEligibilityRule[]
+  calibrationSessions      CalibrationSession[]
+  requisitions             JobRequisition[]
+  movementRequestsAsNew    MovementRequest[]         @relation("DeptMovementRequests")
+  employments              Employment[]
+  documents                Document[]
+  successionPlans          SuccessionPlan[]
+  projects                 Project[]
+  forumThreads             ForumThread[]
+  compStructuresAsBranch   CompSalaryStructure[]     @relation("CompStructureBranch")
+  compStructuresAsDept     CompSalaryStructure[]     @relation("CompStructureDepartment")
   compEligibilityCriterias CompEligibilityCriteria[]
+  fieldTerritories         FieldTerritory[]
 
   @@unique([tenantId, code])
 }
@@ -850,8 +867,8 @@ model Position {
   updatedAt    DateTime  @updatedAt
   deletedAt    DateTime?
 
-  department                    Department        @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  grade                         Grade?            @relation(fields: [gradeId], references: [id], onDelete: Restrict)
+  department                    Department                @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  grade                         Grade?                    @relation(fields: [gradeId], references: [id], onDelete: Restrict)
   employments                   Employment[]
   movementRequestsAsNewPosition MovementRequest[]
   successionPlans               SuccessionPlan[]
@@ -876,9 +893,9 @@ model Grade {
   updatedAt                DateTime  @updatedAt
   deletedAt                DateTime?
 
-  positions               Position[]
-  employments             Employment[]
-  benefitEligibilityRules BenefitEligibilityRule[]
+  positions                Position[]
+  employments              Employment[]
+  benefitEligibilityRules  BenefitEligibilityRule[]
   compEligibilityCriterias CompEligibilityCriteria[]
 
   @@unique([tenantId, code])
@@ -945,12 +962,45 @@ model Roster {
   startDate       DateTime
   endDate         DateTime
   rotationPattern Json? // [{day: 0, shiftId: "..."}]
-  status          RosterStatus @default(ACTIVE)
+  status          RosterStatus @default(DRAFT)
+  isPublished     Boolean      @default(false)
+  publishedAt     DateTime?
+  publishedById   String?
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
   deletedAt       DateTime?
 
-  entries RosterEntry[]
+  entries      RosterEntry[]
+  swapRequests ShiftSwapRequest[]
+}
+
+model ShiftSwapRequest {
+  id               String            @id @default(uuid())
+  tenantId         String
+  rosterId         String
+  requesterEntryId String
+  targetEntryId    String
+  requesterId      String
+  targetEmployeeId String
+  date             DateTime
+  reason           String?
+  status           SwapRequestStatus @default(PENDING)
+  decidedById      String?
+  decidedAt        DateTime?
+  swapPairKey      String
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  roster         Roster      @relation(fields: [rosterId], references: [id], onDelete: Cascade)
+  requesterEntry RosterEntry @relation("SwapRequesterEntry", fields: [requesterEntryId], references: [id], onDelete: Restrict)
+  targetEntry    RosterEntry @relation("SwapTargetEntry", fields: [targetEntryId], references: [id], onDelete: Restrict)
+  requester      Employee    @relation("SwapRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  targetEmployee Employee    @relation("SwapTarget", fields: [targetEmployeeId], references: [id], onDelete: Restrict)
+
+  @@unique([swapPairKey])
+  @@index([tenantId, status])
+  @@index([tenantId, requesterId])
+  @@index([tenantId, targetEmployeeId])
 }
 
 model RosterEntry {
@@ -961,9 +1011,11 @@ model RosterEntry {
   date       DateTime
   status     RosterEntryStatus @default(SCHEDULED)
 
-  roster   Roster   @relation(fields: [rosterId], references: [id], onDelete: Cascade)
-  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
-  shift    Shift    @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  roster                  Roster             @relation(fields: [rosterId], references: [id], onDelete: Cascade)
+  employee                Employee           @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  shift                   Shift              @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  swapRequestsAsRequester ShiftSwapRequest[] @relation("SwapRequesterEntry")
+  swapRequestsAsTarget    ShiftSwapRequest[] @relation("SwapTargetEntry")
 
   @@unique([employeeId, date])
 }
@@ -1069,21 +1121,21 @@ model LivenessTokenUse {
 // lalu menerbitkan token server-verified. `embedding` menyimpan hasil ekstraksi
 // SERVER (bukan klaim klien) — menutup gap "embedding palsu".
 model FaceLivenessSession {
-  id          String    @id @default(uuid())
-  tenantId    String
-  employeeId  String
-  provider    String // nama provider yang menilai (mock/http/...)
-  purpose     String // ENROLL | VERIFY | CLOCK_IN | CLOCK_OUT
-  status      String    @default("PENDING") // PENDING | VERIFIED | FAILED
-  live        Boolean   @default(false)
-  liveScore   Float?
-  embedding   String? // JSON array of floats hasil ekstraksi server (null bila provider tak mengembalikan)
-  frameCount  Int       @default(0)
+  id            String    @id @default(uuid())
+  tenantId      String
+  employeeId    String
+  provider      String // nama provider yang menilai (mock/http/...)
+  purpose       String // ENROLL | VERIFY | CLOCK_IN | CLOCK_OUT
+  status        String    @default("PENDING") // PENDING | VERIFIED | FAILED
+  live          Boolean   @default(false)
+  liveScore     Float?
+  embedding     String? // JSON array of floats hasil ekstraksi server (null bila provider tak mengembalikan)
+  frameCount    Int       @default(0)
   failureReason String?
-  issuedToken String? // token HMAC server-verified yang diterbitkan (bukan token klien)
-  expiresAt   DateTime
-  createdAt   DateTime  @default(now())
-  verifiedAt  DateTime?
+  issuedToken   String? // token HMAC server-verified yang diterbitkan (bukan token klien)
+  expiresAt     DateTime
+  createdAt     DateTime  @default(now())
+  verifiedAt    DateTime?
 
   @@index([tenantId, employeeId])
   @@index([expiresAt])
@@ -1108,21 +1160,21 @@ model AttendanceCorrection {
 }
 
 model WorkLocation {
-  id           String       @id @default(uuid())
-  tenantId     String
-  name         String
-  latitude     Decimal      @db.Decimal(10, 8)
-  longitude    Decimal      @db.Decimal(11, 8)
-  radiusMeters Int          @default(100)
-  isFlexible   Boolean      @default(false)
+  id               String       @id @default(uuid())
+  tenantId         String
+  name             String
+  latitude         Decimal      @db.Decimal(10, 8)
+  longitude        Decimal      @db.Decimal(11, 8)
+  radiusMeters     Int          @default(100)
+  isFlexible       Boolean      @default(false)
   // G1 parity (Talenta "restrict clock-in by office network"): bila list tidak
   // kosong, clock-in/out non-MANUAL hanya diterima dari IP/SSID yang cocok.
-  allowedIpCidrs   String[] @default([])
-  allowedWifiSsids String[] @default([])
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
-  employees    Employee[]
-  tenant       TenantEntity @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  allowedIpCidrs   String[]     @default([])
+  allowedWifiSsids String[]     @default([])
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  employees        Employee[]
+  tenant           TenantEntity @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
   @@index([tenantId])
 }
@@ -1224,35 +1276,35 @@ model OvertimeRecord {
 }
 
 model LeaveType {
-  id                   String   @id @default(uuid())
-  tenantId             String
-  name                 String
-  code                 String
-  description          String?
-  isPaid               Boolean  @default(true)
-  allowNegativeBalance Boolean  @default(false)
-  maxNegativeDays      Decimal? @db.Decimal(5, 2) // hutang cuti: cap saldo negatif (null = tanpa batas)
-  maxConsecutiveDays   Int?
-  requiresDocument     Boolean  @default(false)
-  carryForwardLimit    Int?     @default(0)
-  carryForwardExpiry   String? // e.g. "Q1_NEXT_YEAR"
-  genderRestriction    Gender?
-  minServiceMonths     Int?
-  isBalanceDeducting   Boolean  @default(true) // Addendum v1.2: CUTI (true) vs IZIN (false)
-  sameDayApproval      Boolean  @default(false) // Addendum v1.2 FR-19: Cuti Haid dapat diajukan hari-H tanpa pre-approval
-  isUnionActivity      Boolean  @default(false) // Addendum Serikat Pekerja: izin kegiatan serikat (BR-01: officer only)
-  multiLevelApproval   Boolean  @default(false) // P1(d): aktifkan approval berjenjang (Manager -> Director -> ...) untuk jenis ini
-  annualEntitlementDays Int?    // P1(e): kuota tahunan per jenis (null = non-akrual/tak pakai jatah tahunan)
-  entitlementProrata   Boolean  @default(false) // P1(e): prorata kuota by masa kerja (< 12 bulan -> proporsional)
-  entitlementRounding  String?  // P1(e): kebijakan pembulatan kuota: DOWN | UP | NEAREST (default DOWN)
-  isActive             Boolean  @default(true)
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
+  id                    String   @id @default(uuid())
+  tenantId              String
+  name                  String
+  code                  String
+  description           String?
+  isPaid                Boolean  @default(true)
+  allowNegativeBalance  Boolean  @default(false)
+  maxNegativeDays       Decimal? @db.Decimal(5, 2) // hutang cuti: cap saldo negatif (null = tanpa batas)
+  maxConsecutiveDays    Int?
+  requiresDocument      Boolean  @default(false)
+  carryForwardLimit     Int?     @default(0)
+  carryForwardExpiry    String? // e.g. "Q1_NEXT_YEAR"
+  genderRestriction     Gender?
+  minServiceMonths      Int?
+  isBalanceDeducting    Boolean  @default(true) // Addendum v1.2: CUTI (true) vs IZIN (false)
+  sameDayApproval       Boolean  @default(false) // Addendum v1.2 FR-19: Cuti Haid dapat diajukan hari-H tanpa pre-approval
+  isUnionActivity       Boolean  @default(false) // Addendum Serikat Pekerja: izin kegiatan serikat (BR-01: officer only)
+  multiLevelApproval    Boolean  @default(false) // P1(d): aktifkan approval berjenjang (Manager -> Director -> ...) untuk jenis ini
+  annualEntitlementDays Int? // P1(e): kuota tahunan per jenis (null = non-akrual/tak pakai jatah tahunan)
+  entitlementProrata    Boolean  @default(false) // P1(e): prorata kuota by masa kerja (< 12 bulan -> proporsional)
+  entitlementRounding   String? // P1(e): kebijakan pembulatan kuota: DOWN | UP | NEAREST (default DOWN)
+  isActive              Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
-  leaveRequests LeaveRequest[]
-  leaveBalances LeaveBalance[]
+  leaveRequests  LeaveRequest[]
+  leaveBalances  LeaveBalance[]
   approvalLevels LeaveApprovalLevel[]
-  assignments   LeaveTypeAssignment[] // P2(p): pembatasan per department
+  assignments    LeaveTypeAssignment[] // P2(p): pembatasan per department
 }
 
 model LeaveBalance {
@@ -1292,13 +1344,13 @@ model LeaveRequest {
   isUrgent       Boolean       @default(false)
   escalated      Boolean       @default(false)
   eventRef       String?       @map("event_ref") // Addendum v1.2 BR-13: referensi kejadian unik (mis. nama keluarga) untuk izin sekali-pakai per kejadian
-  halfDaySlot    String?       // P2(h): "AM" | "PM" — penanda cuti setengah hari (totalDays 0.5)
-  hoursRequested Int?          // P2(h2): cuti per-jam 1-8 (satu tanggal; totalDays = jam/8)
+  halfDaySlot    String? // P2(h): "AM" | "PM" — penanda cuti setengah hari (totalDays 0.5)
+  hoursRequested Int? // P2(h2): cuti per-jam 1-8 (satu tanggal; totalDays = jam/8)
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
-  employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Restrict)
-  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+  employee       Employee             @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  leaveType      LeaveType            @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
   approvalRoutes LeaveApprovalRoute[]
 
   @@index([tenantId, status])
@@ -1311,16 +1363,16 @@ model LeaveRequest {
 // ============================================================================
 
 model LeaveApprovalDelegation {
-  id          String    @id @default(uuid())
+  id          String   @id @default(uuid())
   tenantId    String
   delegatorId String // employeeId atasan yang mendelegasikan
   delegateId  String // employeeId penerima delegasi
   startDate   DateTime
   endDate     DateTime
   reason      String?
-  isActive    Boolean   @default(true)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   @@index([tenantId, delegatorId, isActive])
   @@index([tenantId, delegateId, isActive])
@@ -1333,11 +1385,11 @@ model LeaveApprovalDelegation {
 // ============================================================================
 
 model LeaveTypeAssignment {
-  id          String   @id @default(uuid())
-  tenantId    String
-  leaveTypeId String
+  id           String   @id @default(uuid())
+  tenantId     String
+  leaveTypeId  String
   departmentId String
-  createdAt   DateTime @default(now())
+  createdAt    DateTime @default(now())
 
   leaveType LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
 
@@ -1354,35 +1406,35 @@ model LeaveTypeAssignment {
 // ============================================================================
 
 model LeaveApprovalLevel {
-  id          String   @id @default(uuid())
-  tenantId    String
-  leaveTypeId String? // null = berlaku untuk semua jenis cuti tenant
-  name        String // Manager | Director | VP | HR Director
-  order       Int      @default(100) // urutan jenjang (makin kecil makin dulu)
+  id           String   @id @default(uuid())
+  tenantId     String
+  leaveTypeId  String? // null = berlaku untuk semua jenis cuti tenant
+  name         String // Manager | Director | VP | HR Director
+  order        Int      @default(100) // urutan jenjang (makin kecil makin dulu)
   approverRole String? // opsional: batasi approver ke role tertentu
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  leaveType LeaveType?             @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
+  leaveType LeaveType?           @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
   routes    LeaveApprovalRoute[]
 
   @@index([tenantId, leaveTypeId])
 }
 
 model LeaveApprovalRoute {
-  id             String   @id @default(uuid())
+  id             String    @id @default(uuid())
   tenantId       String
   leaveRequestId String
   levelId        String
   approverId     String? // null = approver oleh posisi/role (bukan user spesifik)
-  status         String   @default("pending") // pending | approved | skipped | rejected
+  status         String    @default("pending") // pending | approved | skipped | rejected
   note           String?
   decidedAt      DateTime?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
-  request LeaveRequest        @relation(fields: [leaveRequestId], references: [id], onDelete: Cascade)
+  request LeaveRequest       @relation(fields: [leaveRequestId], references: [id], onDelete: Cascade)
   level   LeaveApprovalLevel @relation(fields: [levelId], references: [id], onDelete: Cascade)
 
   @@unique([levelId, leaveRequestId])
@@ -1850,16 +1902,23 @@ model JobPosting {
   maxSalary        Decimal?      @db.Decimal(18, 2)
   employmentType   String? // FULL_TIME, PART_TIME, CONTRACT, INTERNSHIP
   location         String?
+  closingDate      DateTime? // batas waktu penerimaan lamaran (Talenta: closing date)
   slots            Int           @default(1)
   filledSlots      Int           @default(0)
   status           PostingStatus @default(DRAFT)
   postedAt         DateTime?
   closedAt         DateTime?
+  // Talenta: multi-portal job posting (LinkedIn, JobStreet, career page)
+  channels         String[]      @default([]) // portal publikasi: LINKEDIN, JOBSTREET, CAREER_PAGE, ...
+  shareToken       String?       @unique // token link share publik lowongan
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 
   applications Application[]
+  assessments  JobAssessment[] // Talenta: custom assessment template per lowongan
   requisition  JobRequisition? @relation(fields: [requisitionId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, status])
 }
 
 model Candidate {
@@ -1874,6 +1933,12 @@ model Candidate {
   currentCompany  String?
   currentPosition String?
   notes           String?
+  // Talenta: AI candidate scoring + CV parsing + talent pool
+  aiScore         Decimal?        @db.Decimal(5, 2) // 0-100 kecocokan peran
+  aiScoreReason   String? // penjelasan skor (skill match, experience...)
+  talentPool      Boolean         @default(false) // kandidat potensial disimpan utk lowongan lain
+  cvParsedAt      DateTime?
+  cvRawText       String? // teks CV hasil parsing (untuk scoring & pencarian)
   status          CandidateStatus @default(ACTIVE)
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
@@ -1887,7 +1952,7 @@ model Candidate {
 }
 
 model EmployeeReferral {
-  id                  String        @id @default(uuid())
+  id                  String         @id @default(uuid())
   tenantId            String
   referrerEmployeeId  String // employee who submitted the referral
   referredCandidateId String? // linked Candidate record created for this referral
@@ -1897,11 +1962,11 @@ model EmployeeReferral {
   resumeUrl           String?
   positionApplied     String?
   notes               String?
-  bonusAmount         Decimal?      @db.Decimal(18, 2)
+  bonusAmount         Decimal?       @db.Decimal(18, 2)
   status              ReferralStatus @default(PENDING)
   bonusPaidAt         DateTime? // set automatically when the referred candidate is hired
-  createdAt           DateTime      @default(now())
-  updatedAt           DateTime      @updatedAt
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
 
   candidate Candidate? @relation(fields: [referredCandidateId], references: [id], onDelete: SetNull)
 
@@ -1923,12 +1988,16 @@ model Application {
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 
-  jobPosting          JobPosting           @relation(fields: [jobPostingId], references: [id], onDelete: Restrict)
-  candidate           Candidate            @relation(fields: [candidateId], references: [id], onDelete: Restrict)
-  employee            Employee?            @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  jobPosting          JobPosting            @relation(fields: [jobPostingId], references: [id], onDelete: Restrict)
+  candidate           Candidate             @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+  employee            Employee?             @relation(fields: [employeeId], references: [id], onDelete: Restrict)
   interviews          Interview[]
   offers              Offer[]
   onboardingDocuments OnboardingDocument[]
+  assessments         CandidateAssessment[] // Talenta: custom assessment per hiring stage
+
+  @@index([tenantId, status])
+  @@index([tenantId, appliedAt])
 }
 
 model Interview {
@@ -1949,6 +2018,8 @@ model Interview {
 
   application Application          @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   scorecards  InterviewScorecard[]
+
+  @@index([applicationId, status])
 }
 
 model InterviewScorecard {
@@ -1975,6 +2046,8 @@ model Offer {
   sentAt             DateTime?
   acceptedAt         DateTime?
   rejectedAt         DateTime?
+  signedAt           DateTime? // Talenta: e-signature offer (Mekari Sign)
+  signatureRef       String? // referensi dokumen tanda tangan
   notes              String?
   createdAt          DateTime    @default(now())
   updatedAt          DateTime    @updatedAt
@@ -1994,6 +2067,63 @@ model OnboardingDocument {
   application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
 
   @@index([applicationId])
+}
+
+// Talenta: custom assessment builder — template per lowongan (multiple
+// question types: multiple choice, essay, rating scale) + hasil per lamaran.
+model JobAssessment {
+  id           String   @id @default(uuid())
+  tenantId     String
+  jobPostingId String
+  title        String
+  description  String?
+  durationMins Int?
+  passingScore Decimal? @db.Decimal(5, 2)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  jobPosting JobPosting            @relation(fields: [jobPostingId], references: [id], onDelete: Cascade)
+  questions  AssessmentQuestion[]
+  results    CandidateAssessment[]
+
+  @@index([tenantId, jobPostingId])
+}
+
+model AssessmentQuestion {
+  id            String   @id @default(uuid())
+  assessmentId  String
+  questionText  String
+  questionType  String   @default("MULTIPLE_CHOICE") // MULTIPLE_CHOICE, ESSAY, RATING_SCALE
+  options       String[] @default([]) // pilihan jawaban (MCQ)
+  correctAnswer String? // kunci jawaban (MCQ, opsional)
+  maxScore      Decimal  @default(10) @db.Decimal(5, 2)
+  weight        Decimal  @default(1) @db.Decimal(5, 2)
+  order         Int      @default(0)
+  competency    String? // Talenta: role-specific competency yang dinilai
+
+  assessment JobAssessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+
+  @@index([assessmentId, order])
+}
+
+model CandidateAssessment {
+  id            String    @id @default(uuid())
+  tenantId      String
+  applicationId String
+  assessmentId  String
+  status        String    @default("INVITED") // INVITED, IN_PROGRESS, COMPLETED
+  totalScore    Decimal?  @db.Decimal(7, 2)
+  maxScore      Decimal?  @db.Decimal(7, 2)
+  invitedAt     DateTime  @default(now())
+  completedAt   DateTime?
+  answers       Json? // [{questionId, answer, score}]
+
+  application Application   @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  assessment  JobAssessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+
+  @@unique([applicationId, assessmentId])
+  @@index([tenantId, assessmentId])
 }
 
 // Onboarding checklist tasks span cross-functional teams (HR, IT, Finance).
@@ -2037,30 +2167,36 @@ enum OnboardingTaskStatus {
 // =======================================================================
 
 model Asset {
-  id            String         @id @default(uuid())
-  tenantId      String
-  name          String
-  code          String
-  category      AssetCategory // LAPTOP, PHONE, VEHICLE, CARD, OTHER
-  brand         String?
-  model         String?
-  serialNumber  String?
-  purchaseDate  DateTime?
-  purchasePrice Decimal?       @db.Decimal(18, 2)
-  condition     AssetCondition @default(GOOD)
-  status        AssetStatus    @default(AVAILABLE)
-  notes         String?
-  qrToken       String?  // token stabil untuk QR inventaris (URL verifikasi publik; unik ditegakkan di service)
-  usefulLifeMonths Int? // masa manfaat (bulan) untuk depresiasi
-  residualValue Decimal? @db.Decimal(18, 2) // nilai sisa
-  depreciationMethod String @default("STRAIGHT_LINE") // STRAIGHT_LINE | DECLINING_BALANCE
+  id                    String         @id @default(uuid())
+  tenantId              String
+  name                  String
+  code                  String
+  category              AssetCategory // LAPTOP, PHONE, VEHICLE, CARD, OTHER
+  brand                 String?
+  model                 String?
+  serialNumber          String?
+  location              String? // lokasi fisik aset (kantor, cabang, gudang, dll.)
+  purchaseDate          DateTime?
+  purchasePrice         Decimal?       @db.Decimal(18, 2)
+  warrantyExpiry        DateTime? // tanggal kedaluwarsa garansi
+  condition             AssetCondition @default(GOOD)
+  status                AssetStatus    @default(AVAILABLE)
+  notes                 String?
+  qrToken               String? // token stabil untuk QR inventaris (URL verifikasi publik; unik ditegakkan di service)
+  usefulLifeMonths      Int? // masa manfaat (bulan) untuk depresiasi
+  residualValue         Decimal?       @db.Decimal(18, 2) // nilai sisa
+  depreciationMethod    String         @default("STRAIGHT_LINE") // STRAIGHT_LINE | DECLINING_BALANCE
   depreciationStartDate DateTime?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  deletedAt     DateTime?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  deletedAt             DateTime?
 
-  assignments AssetAssignment[]
-  depreciations AssetDepreciation[]
+  assignments         AssetAssignment[]
+  depreciations       AssetDepreciation[]
+  maintenanceRequests AssetMaintenanceRequest[]
+  assetRequests       AssetRequest[]
+  assetTransfers      AssetTransfer[]
+  assetDisposals      AssetDisposal[]
 
   @@unique([tenantId, code])
   @@index([qrToken])
@@ -2071,17 +2207,17 @@ model Asset {
 // =======================================================================
 
 model BiometricDevice {
-  id          String    @id @default(uuid())
-  tenantId    String
-  deviceId    String // ID unik mesin (SN / device code)
-  name        String
-  location    String?
-  vendor      DeviceVendor @default(GENERIC) // ZKTECO/HIKVISION/SOLUTION/FINGERSPOT utk push adapter
-  apiKeyHash  String // sha256(device api key); raw key hanya terlihat saat registrasi
-  isActive    Boolean   @default(true)
-  lastSeenAt  DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id         String       @id @default(uuid())
+  tenantId   String
+  deviceId   String // ID unik mesin (SN / device code)
+  name       String
+  location   String?
+  vendor     DeviceVendor @default(GENERIC) // ZKTECO/HIKVISION/SOLUTION/FINGERSPOT utk push adapter
+  apiKeyHash String // sha256(device api key); raw key hanya terlihat saat registrasi
+  isActive   Boolean      @default(true)
+  lastSeenAt DateTime?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
 
   @@unique([tenantId, deviceId])
   @@index([tenantId])
@@ -2159,35 +2295,158 @@ model AssetAssignment {
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
 }
 
+enum AssetMaintenanceType {
+  REPAIR
+  SERVICING
+  INSPECTION
+  CLEANING
+  CALIBRATION
+  OTHER
+}
+
+model AssetMaintenanceRequest {
+  id            String               @id @default(uuid())
+  tenantId      String
+  assetId       String
+  requestedBy   String // employee ID who requested
+  type          AssetMaintenanceType
+  description   String
+  scheduledDate DateTime?
+  completedDate DateTime?
+  cost          Decimal?             @db.Decimal(18, 2)
+  status        RequestStatus        @default(PENDING)
+  approvedBy    String?
+  approvedAt    DateTime?
+  notes         String?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  asset     Asset     @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  requester Employee  @relation(fields: [requestedBy], references: [id], onDelete: Restrict)
+  approver  Employee? @relation("AssetMaintenanceApprover", fields: [approvedBy], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@index([assetId])
+  @@index([status])
+}
+
+// =======================================================================
+// ASSET REQUEST / REQUISITION, TRANSFER & DISPOSAL (tutup gap vs Talenta)
+// =======================================================================
+
+model AssetRequest {
+  id              String         @id @default(uuid())
+  tenantId        String
+  requesterId     String // karyawan yang mengajukan
+  assetCategory   AssetCategory? // kategori aset yang diminta
+  title           String // ringkasan kebutuhan
+  description     String?
+  reason          String?
+  quantity        Int            @default(1)
+  status          RequestStatus  @default(PENDING)
+  approvedBy      String?
+  approvedAt      DateTime?
+  assignedAssetId String? // aset yang dialokasikan saat fulfil
+  fulfilledAt     DateTime?
+  notes           String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  requester     Employee  @relation("AssetRequestRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  approver      Employee? @relation("AssetRequestApprover", fields: [approvedBy], references: [id], onDelete: SetNull)
+  assignedAsset Asset?    @relation(fields: [assignedAssetId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@index([status])
+  @@index([requesterId])
+}
+
+model AssetTransfer {
+  id             String        @id @default(uuid())
+  tenantId       String
+  assetId        String
+  fromEmployeeId String? // pemegang saat ini (null = dari stok)
+  toEmployeeId   String? // pemegang baru (null = kembali ke stok)
+  reason         String?
+  status         RequestStatus @default(PENDING)
+  requestedBy    String
+  approvedBy     String?
+  approvedAt     DateTime?
+  transferredAt  DateTime?
+  notes          String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  asset        Asset     @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  fromEmployee Employee? @relation("AssetTransferFrom", fields: [fromEmployeeId], references: [id], onDelete: SetNull)
+  toEmployee   Employee? @relation("AssetTransferTo", fields: [toEmployeeId], references: [id], onDelete: SetNull)
+  requester    Employee  @relation("AssetTransferRequester", fields: [requestedBy], references: [id], onDelete: Restrict)
+  approver     Employee? @relation("AssetTransferApprover", fields: [approvedBy], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@index([assetId])
+  @@index([status])
+}
+
+model AssetDisposal {
+  id           String        @id @default(uuid())
+  tenantId     String
+  assetId      String
+  disposalDate DateTime
+  reason       String
+  saleAmount   Decimal?      @db.Decimal(18, 2)
+  status       RequestStatus @default(PENDING)
+  requestedBy  String
+  approvedBy   String?
+  approvedAt   DateTime?
+  notes        String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  asset     Asset     @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  requester Employee  @relation("AssetDisposalRequester", fields: [requestedBy], references: [id], onDelete: Restrict)
+  approver  Employee? @relation("AssetDisposalApprover", fields: [approvedBy], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@index([assetId])
+  @@index([status])
+}
+
 // =======================================================================
 // EXPENSE CLAIM & LOAN MANAGEMENT
 // =======================================================================
 
 model ExpenseClaim {
-  id          String        @id @default(uuid())
-  tenantId    String
-  employeeId  String
-  title       String
-  description String?
-  totalAmount Decimal       @db.Decimal(18, 2)
-  currency    String        @default("IDR")
-  status      RequestStatus @default(PENDING)
-  submittedAt DateTime?
-  approvedBy  String?
-  approvedAt  DateTime?
-  paidAt      DateTime?
-  notes       String?
-  departmentId String?
-  entityId    String?
-  paymentMethod ExpensePaymentMethod?
+  id               String                @id @default(uuid())
+  tenantId         String
+  employeeId       String
+  title            String
+  description      String?
+  totalAmount      Decimal               @db.Decimal(18, 2)
+  currency         String                @default("IDR")
+  status           RequestStatus         @default(PENDING)
+  submittedAt      DateTime?
+  approvedBy       String?
+  approvedAt       DateTime?
+  paidAt           DateTime?
+  notes            String?
+  departmentId     String?
+  entityId         String?
+  paymentMethod    ExpensePaymentMethod?
   paymentReference String?
-  transferToBank String?
-  depositorName String?
-  transferDate DateTime?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  transferToBank   String?
+  depositorName    String?
+  transferDate     DateTime?
+  // Channel pembayaran: PAYROLL = ikut take-home pay payroll;
+  // MANUAL = disbursement terpisah di luar payroll (Talenta "disbursement di luar take-home pay").
+  paymentChannel   ExpensePaymentChannel @default(PAYROLL)
+  // Kebijakan plafon yang dipilih saat mengajukan (opsional; fallback resolusi otomatis).
+  policyId         String?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
 
-  employee Employee      @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  employee Employee              @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  policy   ExpensePolicy?        @relation(fields: [policyId], references: [id], onDelete: SetNull)
   items    ExpenseItem[]
   history  ExpenseClaimHistory[]
   receipts ReceiptAttachment[]
@@ -2207,60 +2466,72 @@ model ExpenseItem {
 }
 
 model ExpenseClaimHistory {
-  id         String   @id @default(uuid())
-  claimId    String
-  changeBy   String
-  action     String // SUBMIT | APPROVE | REJECT | PAY | CANCEL
-  oldStatus  RequestStatus?
-  newStatus  RequestStatus?
-  notes      String?
-  createdAt  DateTime @default(now())
+  id        String         @id @default(uuid())
+  claimId   String
+  changeBy  String
+  action    String // SUBMIT | APPROVE | REJECT | PAY | CANCEL
+  oldStatus RequestStatus?
+  newStatus RequestStatus?
+  notes     String?
+  createdAt DateTime       @default(now())
 
   claim ExpenseClaim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
   @@index([claimId, createdAt])
 }
 
 model ExpensePolicy {
-  id          String   @id @default(uuid())
-  tenantId    String
-  name        String
-  description String?
-  isValid     Boolean  @default(true)
-  isActive    Boolean  @default(true)
-  effectiveFrom DateTime?
-  effectiveTo DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id                  String              @id @default(uuid())
+  tenantId            String
+  name                String
+  description         String?
+  isValid             Boolean             @default(true)
+  isActive            Boolean             @default(true)
+  effectiveFrom       DateTime?
+  effectiveTo         DateTime?
+  // Scoping kebijakan (Talenta: plafon per kategori/jabatan/divisi/periode/karyawan berhak).
+  // null = berlaku untuk semua; eligibleEmployeeIds kosong = semua karyawan.
+  departmentId        String?
+  entityId            String?
+  positionId          String?
+  periodType          ExpensePolicyPeriod @default(NONE)
+  eligibleEmployeeIds String[]            @default([])
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
 
-  items ExpensePolicyItem[]
+  items  ExpensePolicyItem[]
+  claims ExpenseClaim[]
+
   @@unique([tenantId, name])
   @@index([tenantId, isActive])
 }
 
 model ExpensePolicyItem {
-  id          String   @id @default(uuid())
-  policyId    String
-  category    ExpenseCategory
-  maxPerClaim Decimal  @db.Decimal(18, 2)
-  maxPerEmployee Decimal @db.Decimal(18, 2)
-  description String?
-  createdAt   DateTime @default(now())
+  id             String          @id @default(uuid())
+  policyId       String
+  category       ExpenseCategory
+  maxPerClaim    Decimal         @db.Decimal(18, 2)
+  maxPerEmployee Decimal         @db.Decimal(18, 2)
+  description    String?
+  createdAt      DateTime        @default(now())
 
   policy ExpensePolicy @relation(fields: [policyId], references: [id], onDelete: Cascade)
+
   @@index([policyId, category])
 }
 
 model ReceiptAttachment {
-  id        String   @id @default(uuid())
-  claimId   String
-  fileName  String
-  fileType  String
-  fileSize  Int
-  fileUrl   String
+  id         String   @id @default(uuid())
+  claimId    String
+  fileName   String
+  fileType   String
+  fileSize   Int
+  fileUrl    String
   uploadedBy String?
-  createdAt DateTime @default(now())
+  createdAt  DateTime @default(now())
 
   claim ExpenseClaim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
   @@index([claimId])
 }
 
@@ -2285,6 +2556,19 @@ enum ExpensePaymentMethod {
   OTHER
 }
 
+// Channel pencairan reimbursement: ikut payroll atau dibayar terpisah.
+enum ExpensePaymentChannel {
+  PAYROLL
+  MANUAL
+}
+
+// Periode plafon kumulatif maxPerEmployee pada kebijakan.
+enum ExpensePolicyPeriod {
+  NONE
+  MONTHLY
+  YEARLY
+}
+
 enum VendorInvoiceStatus {
   DRAFT
   APPROVED
@@ -2293,18 +2577,18 @@ enum VendorInvoiceStatus {
 }
 
 model Vendor {
-  id           String   @id @default(uuid())
-  tenantId     String
-  name         String
-  npwp         String?
-  address      String?
-  country      String   @default("ID")
-  isForeign    Boolean  @default(false)
-  treatyRate   Decimal? @db.Decimal(5, 2) // tarif P3B untuk PPh 26, cth 10.00
-  bankName     String?
-  bankAccount  String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id          String   @id @default(uuid())
+  tenantId    String
+  name        String
+  npwp        String?
+  address     String?
+  country     String   @default("ID")
+  isForeign   Boolean  @default(false)
+  treatyRate  Decimal? @db.Decimal(5, 2) // tarif P3B untuk PPh 26, cth 10.00
+  bankName    String?
+  bankAccount String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   invoices VendorInvoice[]
 
@@ -2763,19 +3047,19 @@ model CourseTrainee {
 
 // 360° Feedback
 model Feedback360 {
-  id            String               @id @default(uuid())
-  tenantId      String
-  reviewCycleId String
-  revieweeId    String
-  reviewerId    String // the person giving feedback
-  reviewerType  FeedbackReviewerType // SELF, MANAGER, PEER, DIRECT_REPORT, CUSTOM
-  status        FeedbackStatus       @default(PENDING)
-  score         Decimal?             @db.Decimal(3, 1) // skor akhir dari penilai/HR
-  adminComment  String?              // komentar admin saat review/kalibrasi
-  flagForFollowUp Boolean           @default(false) // tandai untuk ditindaklanjuti
-  submittedAt   DateTime?
-  createdAt     DateTime             @default(now())
-  updatedAt     DateTime             @updatedAt
+  id              String               @id @default(uuid())
+  tenantId        String
+  reviewCycleId   String
+  revieweeId      String
+  reviewerId      String // the person giving feedback
+  reviewerType    FeedbackReviewerType // SELF, MANAGER, PEER, DIRECT_REPORT, CUSTOM
+  status          FeedbackStatus       @default(PENDING)
+  score           Decimal?             @db.Decimal(3, 1) // skor akhir dari penilai/HR
+  adminComment    String? // komentar admin saat review/kalibrasi
+  flagForFollowUp Boolean              @default(false) // tandai untuk ditindaklanjuti
+  submittedAt     DateTime?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
 
   cycle    ReviewCycle @relation(fields: [reviewCycleId], references: [id], onDelete: Restrict)
   reviewee Employee    @relation("feedback_reviewee", fields: [revieweeId], references: [id], onDelete: Restrict)
@@ -2798,19 +3082,19 @@ model Feedback360Question {
   order         Int      @default(0)
   createdAt     DateTime @default(now())
 
-  feedback360 Feedback360 @relation(fields: [feedback360Id], references: [id], onDelete: Cascade)
+  feedback360 Feedback360           @relation(fields: [feedback360Id], references: [id], onDelete: Cascade)
   responses   Feedback360Response[]
 }
 
 model Feedback360Response {
-  id             String   @id @default(uuid())
-  feedback360Id  String
-  questionId     String
-  rating         Int?     // 1-5 jawaban reviewer
-  comment        String?
-  createdAt      DateTime @default(now())
+  id            String   @id @default(uuid())
+  feedback360Id String
+  questionId    String
+  rating        Int? // 1-5 jawaban reviewer
+  comment       String?
+  createdAt     DateTime @default(now())
 
-  feedback360 Feedback360 @relation(fields: [feedback360Id], references: [id], onDelete: Cascade)
+  feedback360 Feedback360         @relation(fields: [feedback360Id], references: [id], onDelete: Cascade)
   question    Feedback360Question @relation(fields: [questionId], references: [id], onDelete: Restrict)
 
   @@unique([feedback360Id, questionId])
@@ -3223,7 +3507,9 @@ enum ShiftStatus {
 }
 
 enum RosterStatus {
+  DRAFT
   ACTIVE
+  PUBLISHED
   ARCHIVED
 }
 
@@ -3231,6 +3517,14 @@ enum RosterEntryStatus {
   SCHEDULED
   SWAP_REQUESTED
   SWAPPED
+  CANCELLED
+}
+
+enum SwapRequestStatus {
+  PENDING
+  TARGET_APPROVED
+  APPROVED
+  REJECTED
   CANCELLED
 }
 
@@ -4353,19 +4647,19 @@ model SurveyResponse {
 }
 
 model SurveyActionItem {
-  id          String       @id @default(uuid())
-  surveyId    String
-  title       String
-  description String?
-  assigneeId  String // User id of the action item owner
-  dueDate     DateTime
-  status      ActionStatus @default(PENDING)
+  id             String       @id @default(uuid())
+  surveyId       String
+  title          String
+  description    String?
+  assigneeId     String // User id of the action item owner
+  dueDate        DateTime
+  status         ActionStatus @default(PENDING)
   // QW-03: percent completion of the action plan (0-100). 100 auto-completes.
-  progress       Int       @default(0)
+  progress       Int          @default(0)
   completedAt    DateTime? // set automatically when the item is COMPLETED
   reminderSentAt DateTime? // last overdue reminder dispatched to the assignee
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
   deletedAt      DateTime?
 
   survey EngagementSurvey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
@@ -4424,23 +4718,23 @@ model ManpowerPlanItem {
 // =======================================================================
 
 model OutsourcingVendor {
-  id              String   @id @default(uuid())
-  tenantId        String
-  name            String
-  code            String
-  email           String?
-  phone           String?
-  address         String?
-  npwp            String?
-  contactPerson   String?
-  status          VendorStatus @default(ACTIVE)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  deletedAt       DateTime?
+  id            String       @id @default(uuid())
+  tenantId      String
+  name          String
+  code          String
+  email         String?
+  phone         String?
+  address       String?
+  npwp          String?
+  contactPerson String?
+  status        VendorStatus @default(ACTIVE)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  deletedAt     DateTime?
 
-  tenant          Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  contracts       OutsourcingContract[]
-  workers         OutsourcedWorker[]
+  tenant    Tenant                @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  contracts OutsourcingContract[]
+  workers   OutsourcedWorker[]
 
   @@unique([tenantId, code])
   @@index([tenantId])
@@ -4453,24 +4747,24 @@ enum VendorStatus {
 }
 
 model OutsourcingContract {
-  id              String         @id @default(uuid())
-  tenantId        String
-  vendorId        String
-  contractNumber  String
-  startDate       DateTime
-  endDate         DateTime?
-  status          ContractStatus @default(ACTIVE)
-  contractValue   Decimal?       @db.Decimal(18, 2)
-  currency        String         @default("IDR")
-  description     String?
-  fileUrl         String?
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
-  deletedAt       DateTime?
+  id             String         @id @default(uuid())
+  tenantId       String
+  vendorId       String
+  contractNumber String
+  startDate      DateTime
+  endDate        DateTime?
+  status         ContractStatus @default(ACTIVE)
+  contractValue  Decimal?       @db.Decimal(18, 2)
+  currency       String         @default("IDR")
+  description    String?
+  fileUrl        String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  deletedAt      DateTime?
 
-  tenant          Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  vendor          OutsourcingVendor         @relation(fields: [vendorId], references: [id], onDelete: Restrict)
-  workers         OutsourcedWorker[]
+  tenant  Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  vendor  OutsourcingVendor  @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  workers OutsourcedWorker[]
 
   @@unique([tenantId, contractNumber])
   @@index([tenantId, vendorId])
@@ -4485,32 +4779,32 @@ enum ContractStatus {
 }
 
 model OutsourcedWorker {
-  id              String        @id @default(uuid())
-  tenantId        String
-  vendorId        String
-  contractId      String?
-  employeeId      String        // NIK / ID karyawan di vendor
-  fullName        String
-  email           String?
-  phone           String?
-  position        String?
-  department      String?
-  startDate       DateTime
-  endDate         DateTime?
-  status          WorkerStatus  @default(ACTIVE)
-  hourlyRate      Decimal?      @db.Decimal(18, 2)
-  monthlyCost     Decimal?      @db.Decimal(18, 2)
-  currency        String        @default("IDR")
-  notes           String?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-  deletedAt       DateTime?
+  id          String       @id @default(uuid())
+  tenantId    String
+  vendorId    String
+  contractId  String?
+  employeeId  String // NIK / ID karyawan di vendor
+  fullName    String
+  email       String?
+  phone       String?
+  position    String?
+  department  String?
+  startDate   DateTime
+  endDate     DateTime?
+  status      WorkerStatus @default(ACTIVE)
+  hourlyRate  Decimal?     @db.Decimal(18, 2)
+  monthlyCost Decimal?     @db.Decimal(18, 2)
+  currency    String       @default("IDR")
+  notes       String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  deletedAt   DateTime?
 
-  tenant          Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  vendor          OutsourcingVendor         @relation(fields: [vendorId], references: [id], onDelete: Restrict)
-  contract        OutsourcingContract?      @relation(fields: [contractId], references: [id], onDelete: SetNull)
-  attendances     OutsourcedAttendance[]
-  costLogs        OutsourcedCostLog[]
+  tenant      Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  vendor      OutsourcingVendor      @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  contract    OutsourcingContract?   @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  attendances OutsourcedAttendance[]
+  costLogs    OutsourcedCostLog[]
 
   @@unique([tenantId, vendorId, employeeId])
   @@index([tenantId, vendorId])
@@ -4525,44 +4819,44 @@ enum WorkerStatus {
 }
 
 model OutsourcedAttendance {
-  id            String          @id @default(uuid())
-  tenantId      String
-  workerId      String
-  date          DateTime        @db.Date
-  clockIn       DateTime?
-  clockOut      DateTime?
-  hoursWorked   Decimal?        @db.Decimal(5, 2)
-  status        AttendanceStatus @default(PRESENT)
-  notes         String?
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
+  id          String           @id @default(uuid())
+  tenantId    String
+  workerId    String
+  date        DateTime         @db.Date
+  clockIn     DateTime?
+  clockOut    DateTime?
+  hoursWorked Decimal?         @db.Decimal(5, 2)
+  status      AttendanceStatus @default(PRESENT)
+  notes       String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
 
-  tenant        Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  worker        OutsourcedWorker         @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  tenant Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  worker OutsourcedWorker @relation(fields: [workerId], references: [id], onDelete: Restrict)
 
   @@unique([workerId, date])
   @@index([tenantId, date])
 }
 
 model OutsourcedCostLog {
-  id            String           @id @default(uuid())
-  tenantId      String
-  workerId      String
-  periodStart   DateTime         @db.Date
-  periodEnd     DateTime         @db.Date
-  hoursWorked   Decimal          @db.Decimal(10, 2)
-  rate          Decimal          @db.Decimal(18, 2)
-  totalCost     Decimal          @db.Decimal(18, 2)
-  currency      String           @default("IDR")
-  status        CostLogStatus    @default(PENDING)
-  invoiceRef    String?
-  paidAt        DateTime?
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
-  deletedAt     DateTime?
+  id          String        @id @default(uuid())
+  tenantId    String
+  workerId    String
+  periodStart DateTime      @db.Date
+  periodEnd   DateTime      @db.Date
+  hoursWorked Decimal       @db.Decimal(10, 2)
+  rate        Decimal       @db.Decimal(18, 2)
+  totalCost   Decimal       @db.Decimal(18, 2)
+  currency    String        @default("IDR")
+  status      CostLogStatus @default(PENDING)
+  invoiceRef  String?
+  paidAt      DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  deletedAt   DateTime?
 
-  tenant        Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  worker        OutsourcedWorker         @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  tenant Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  worker OutsourcedWorker @relation(fields: [workerId], references: [id], onDelete: Restrict)
 
   @@index([tenantId, periodStart, periodEnd])
   @@index([tenantId, status])
@@ -4634,30 +4928,30 @@ enum DataSubjectType {
 }
 
 model ConsentRecord {
-  id              String         @id @default(uuid())
-  tenantId        String
-  dataSubjectId   String         // Employee/Candidate/Other ID
-  dataSubjectType DataSubjectType
-  purpose         ConsentPurpose
-  purposeDetail   String?        // Additional context
-  status          ConsentStatus  @default(GIVEN)
-  givenAt         DateTime       @default(now())
-  givenBy         String?        // Who gave consent (self/guardian/admin)
-  givenMethod     String?        // digital/paper/verbal
-  version         String         @default("1.0") // Consent form version
-  expiresAt       DateTime?
-  withdrawnAt     DateTime?
-  withdrawnBy     String?
+  id               String          @id @default(uuid())
+  tenantId         String
+  dataSubjectId    String // Employee/Candidate/Other ID
+  dataSubjectType  DataSubjectType
+  purpose          ConsentPurpose
+  purposeDetail    String? // Additional context
+  status           ConsentStatus   @default(GIVEN)
+  givenAt          DateTime        @default(now())
+  givenBy          String? // Who gave consent (self/guardian/admin)
+  givenMethod      String? // digital/paper/verbal
+  version          String          @default("1.0") // Consent form version
+  expiresAt        DateTime?
+  withdrawnAt      DateTime?
+  withdrawnBy      String?
   withdrawalReason String?
-  revokedAt       DateTime?
-  revokedBy       String?
+  revokedAt        DateTime?
+  revokedBy        String?
   revocationReason String?
-  metadata        Json?          // Additional context (IP, user agent, etc.)
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
-  deletedAt       DateTime?
+  metadata         Json? // Additional context (IP, user agent, etc.)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  deletedAt        DateTime?
 
-  tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
   @@index([tenantId, dataSubjectId, purpose])
   @@index([tenantId, status])
@@ -4665,35 +4959,35 @@ model ConsentRecord {
 }
 
 model DataSubjectRequest {
-  id                  String                 @id @default(uuid())
-  tenantId            String
-  requestType         DataSubjectRequestType
-  status              DataSubjectRequestStatus @default(PENDING)
-  dataSubjectId       String                 // Employee/Candidate/Other ID
-  dataSubjectType     DataSubjectType
-  dataSubjectEmail    String
-  dataSubjectName     String
-  requestDetails      String                 // What data / what action
-  legalBasis          String?                // GDPR Art. 17 / UU PDP Pasal 15, etc.
-  submittedAt         DateTime               @default(now())
-  submittedBy         String?                // self/legal_representative/admin
-  verificationToken   String?                // For email verification
-  verifiedAt          DateTime?
-  verifiedBy          String?
-  assignedTo          String?                // DPO / HR / Legal
-  dueDate             DateTime               // 30 days per UU PDP
-  completedAt         DateTime?
-  completedBy         String?
-  rejectionReason     String?
-  responseSummary     String?                // What was done
-  attachments         Json?                  // Supporting documents
-  metadata            Json?                  // IP, user agent, etc.
-  createdAt           DateTime               @default(now())
-  updatedAt           DateTime               @updatedAt
-  deletedAt           DateTime?
+  id                String                   @id @default(uuid())
+  tenantId          String
+  requestType       DataSubjectRequestType
+  status            DataSubjectRequestStatus @default(PENDING)
+  dataSubjectId     String // Employee/Candidate/Other ID
+  dataSubjectType   DataSubjectType
+  dataSubjectEmail  String
+  dataSubjectName   String
+  requestDetails    String // What data / what action
+  legalBasis        String? // GDPR Art. 17 / UU PDP Pasal 15, etc.
+  submittedAt       DateTime                 @default(now())
+  submittedBy       String? // self/legal_representative/admin
+  verificationToken String? // For email verification
+  verifiedAt        DateTime?
+  verifiedBy        String?
+  assignedTo        String? // DPO / HR / Legal
+  dueDate           DateTime // 30 days per UU PDP
+  completedAt       DateTime?
+  completedBy       String?
+  rejectionReason   String?
+  responseSummary   String? // What was done
+  attachments       Json? // Supporting documents
+  metadata          Json? // IP, user agent, etc.
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+  deletedAt         DateTime?
 
-  tenant              Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  activities          DataSubjectRequestActivity[]
+  tenant     Tenant                       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  activities DataSubjectRequestActivity[]
 
   @@index([tenantId, status])
   @@index([tenantId, dataSubjectId])
@@ -4701,61 +4995,61 @@ model DataSubjectRequest {
 }
 
 model DataSubjectRequestActivity {
-  id              String   @id @default(uuid())
-  requestId       String
-  actorId         String   // User/System who performed action
-  actorType       String   // USER/SYSTEM/DPO/LEGAL
-  action          String   // CREATED/VERIFIED/APPROVED/STARTED/COMPLETED/REJECTED/NOTE_ADDED
-  description     String
-  metadata        Json?    // Additional context
-  createdAt       DateTime @default(now())
+  id          String   @id @default(uuid())
+  requestId   String
+  actorId     String // User/System who performed action
+  actorType   String // USER/SYSTEM/DPO/LEGAL
+  action      String // CREATED/VERIFIED/APPROVED/STARTED/COMPLETED/REJECTED/NOTE_ADDED
+  description String
+  metadata    Json? // Additional context
+  createdAt   DateTime @default(now())
 
-  request         DataSubjectRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  request DataSubjectRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
 
   @@index([requestId, createdAt])
 }
 
 model DataRetentionPolicy {
-  id                  String   @id @default(uuid())
+  id                  String    @id @default(uuid())
   tenantId            String
-  dataCategory        String   // EMPLOYEE_DATA/PAYROLL/TAX/ATTENDANCE/MEDICAL/BIOMETRIC/etc.
+  dataCategory        String // EMPLOYEE_DATA/PAYROLL/TAX/ATTENDANCE/MEDICAL/BIOMETRIC/etc.
   description         String
-  retentionPeriodDays Int      // Days to retain after purpose ends
-  legalBasis          String   // UU/Peraturan yang mengatur
-  autoDelete          Boolean  @default(false) // Whether to auto-anonymize
-  notifyBeforeDays    Int      @default(30)
-  isActive            Boolean  @default(true)
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  retentionPeriodDays Int // Days to retain after purpose ends
+  legalBasis          String // UU/Peraturan yang mengatur
+  autoDelete          Boolean   @default(false) // Whether to auto-anonymize
+  notifyBeforeDays    Int       @default(30)
+  isActive            Boolean   @default(true)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
   deletedAt           DateTime?
 
-  tenant              Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
   @@unique([tenantId, dataCategory])
   @@index([tenantId, isActive])
 }
 
 model DataProcessingLog {
-  id                  String   @id @default(uuid())
-  tenantId            String
-  dataSubjectId       String
-  dataSubjectType     DataSubjectType
-  processingPurpose   ConsentPurpose
-  dataCategories      String[] // What categories of data processed
-  lawfulBasis         String   // Consent/Contract/Legal_Obligation/Vital_Interest/Public_Task/Legitimate_Interest
-  processorName       String?  // Third party processor if any
-  processorLocation   String?  // Country/region
-  startedAt           DateTime
-  endedAt             DateTime?
-  status              String   @default("ACTIVE") // ACTIVE/ENDED/SUSPENDED
-  riskLevel           String   @default("LOW") // LOW/MEDIUM/HIGH
-  dpiaRequired        Boolean  @default(false)
-  dpiaReference       String?
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
-  deletedAt           DateTime?
+  id                String          @id @default(uuid())
+  tenantId          String
+  dataSubjectId     String
+  dataSubjectType   DataSubjectType
+  processingPurpose ConsentPurpose
+  dataCategories    String[] // What categories of data processed
+  lawfulBasis       String // Consent/Contract/Legal_Obligation/Vital_Interest/Public_Task/Legitimate_Interest
+  processorName     String? // Third party processor if any
+  processorLocation String? // Country/region
+  startedAt         DateTime
+  endedAt           DateTime?
+  status            String          @default("ACTIVE") // ACTIVE/ENDED/SUSPENDED
+  riskLevel         String          @default("LOW") // LOW/MEDIUM/HIGH
+  dpiaRequired      Boolean         @default(false)
+  dpiaReference     String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  deletedAt         DateTime?
 
-  tenant              Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
   @@index([tenantId, dataSubjectId])
   @@index([tenantId, processingPurpose])
@@ -4790,27 +5084,27 @@ enum HelpdeskTicketStatus {
 }
 
 model HelpdeskTicket {
-  id                String                 @id @default(uuid())
-  tenantId          String
-  employeeId        String
-  ticketNumber      String
-  category          HelpdeskTicketCategory @default(OTHER)
-  priority          HelpdeskTicketPriority @default(NORMAL)
-  status            HelpdeskTicketStatus   @default(OPEN)
-  title             String
-  description       String
-  assigneeUserId    String?
-  slaDueAt          DateTime?
+  id                 String                 @id @default(uuid())
+  tenantId           String
+  employeeId         String
+  ticketNumber       String
+  category           HelpdeskTicketCategory @default(OTHER)
+  priority           HelpdeskTicketPriority @default(NORMAL)
+  status             HelpdeskTicketStatus   @default(OPEN)
+  title              String
+  description        String
+  assigneeUserId     String?
+  slaDueAt           DateTime?
   firstResponseDueAt DateTime?
-  firstRespondedAt  DateTime?
-  isEscalated       Boolean                  @default(false)
-  escalatedAt       DateTime?
-  resolvedAt        DateTime?
-  closedAt          DateTime?
+  firstRespondedAt   DateTime?
+  isEscalated        Boolean                @default(false)
+  escalatedAt        DateTime?
+  resolvedAt         DateTime?
+  closedAt           DateTime?
   satisfactionRating Int?
-  createdAt         DateTime               @default(now())
-  updatedAt         DateTime               @updatedAt
-  deletedAt         DateTime?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+  deletedAt          DateTime?
 
   tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   employee Employee          @relation(fields: [employeeId], references: [id], onDelete: Restrict)
@@ -4845,18 +5139,18 @@ model HelpdeskComment {
 }
 
 model HelpdeskKbArticle {
-  id              String                   @id @default(uuid())
+  id              String                 @id @default(uuid())
   tenantId        String
   title           String
   content         String
-  category        HelpdeskTicketCategory   @default(OTHER)
-  tags            String[]                 @default([])
-  viewCount       Int                      @default(0)
-  helpfulCount    Int                      @default(0)
-  unhelpfulCount  Int                      @default(0)
+  category        HelpdeskTicketCategory @default(OTHER)
+  tags            String[]               @default([])
+  viewCount       Int                    @default(0)
+  helpfulCount    Int                    @default(0)
+  unhelpfulCount  Int                    @default(0)
   createdByUserId String
-  createdAt       DateTime                 @default(now())
-  updatedAt       DateTime                 @updatedAt
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
   deletedAt       DateTime?
 
   tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
@@ -4865,7 +5159,6 @@ model HelpdeskKbArticle {
   @@index([tenantId, category])
   @@index([tenantId, createdByUserId])
 }
-
 
 // =======================================================================
 // e-BUPOT / CORETAX DJP (GAP-05)
@@ -4912,7 +5205,6 @@ model EbupotSubmission {
   @@index([employeeId])
 }
 
-
 // =======================================================================
 // TASK & PROJECT MANAGEMENT (GAP-02)
 // =======================================================================
@@ -4956,27 +5248,27 @@ enum ProjectTaskPriority {
 }
 
 model Project {
-  id          String          @id @default(uuid())
-  tenantId    String
-  name        String
-  code        String
-  description String?
-  status      ProjectStatus   @default(PLANNING)
-  priority    ProjectPriority @default(MEDIUM)
-  ownerUserId String
+  id           String          @id @default(uuid())
+  tenantId     String
+  name         String
+  code         String
+  description  String?
+  status       ProjectStatus   @default(PLANNING)
+  priority     ProjectPriority @default(MEDIUM)
+  ownerUserId  String
   departmentId String?
-  startDate   DateTime?
-  endDate     DateTime?
-  color       String?
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
-  deletedAt   DateTime?
+  startDate    DateTime?
+  endDate      DateTime?
+  color        String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  deletedAt    DateTime?
 
-  tenant     Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  owner      User            @relation("project_owner", fields: [ownerUserId], references: [id], onDelete: Restrict)
-  department Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  members    ProjectMember[]
-  tasks      Task[]
+  tenant           Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  owner            User             @relation("project_owner", fields: [ownerUserId], references: [id], onDelete: Restrict)
+  department       Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  members          ProjectMember[]
+  tasks            Task[]
   timesheetEntries TimesheetEntry[]
 
   @@unique([tenantId, code])
@@ -5001,34 +5293,34 @@ model ProjectMember {
 }
 
 model Task {
-  id               String        @id @default(uuid())
-  tenantId         String
-  projectId        String?
-  title            String
-  description      String?
-  status           ProjectTaskStatus    @default(TODO)
-  priority         ProjectTaskPriority  @default(MEDIUM)
+  id                 String              @id @default(uuid())
+  tenantId           String
+  projectId          String?
+  title              String
+  description        String?
+  status             ProjectTaskStatus   @default(TODO)
+  priority           ProjectTaskPriority @default(MEDIUM)
   assigneeEmployeeId String?
-  reporterUserId   String
-  dueDate          DateTime?
-  estimateHours    Decimal?      @db.Decimal(8, 2)
-  loggedHours      Decimal?      @db.Decimal(8, 2)
-  tags             String[]      @default([])
-  parentTaskId     String?
-  completedAt      DateTime?
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
-  deletedAt        DateTime?
+  reporterUserId     String
+  dueDate            DateTime?
+  estimateHours      Decimal?            @db.Decimal(8, 2)
+  loggedHours        Decimal?            @db.Decimal(8, 2)
+  tags               String[]            @default([])
+  parentTaskId       String?
+  completedAt        DateTime?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  deletedAt          DateTime?
 
-  tenant    Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  project   Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  assignee  Employee?     @relation("task_assignee", fields: [assigneeEmployeeId], references: [id], onDelete: SetNull)
-  reporter  User          @relation("task_reporter", fields: [reporterUserId], references: [id], onDelete: Restrict)
-  parent    Task?         @relation("task_subtasks", fields: [parentTaskId], references: [id], onDelete: SetNull)
-  subtasks  Task[]        @relation("task_subtasks")
-  comments  TaskComment[]
-  blockedBy TaskDependency[] @relation("task_blocked_by")
-  blocking  TaskDependency[] @relation("task_blocking")
+  tenant           Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  project          Project?         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignee         Employee?        @relation("task_assignee", fields: [assigneeEmployeeId], references: [id], onDelete: SetNull)
+  reporter         User             @relation("task_reporter", fields: [reporterUserId], references: [id], onDelete: Restrict)
+  parent           Task?            @relation("task_subtasks", fields: [parentTaskId], references: [id], onDelete: SetNull)
+  subtasks         Task[]           @relation("task_subtasks")
+  comments         TaskComment[]
+  blockedBy        TaskDependency[] @relation("task_blocked_by")
+  blocking         TaskDependency[] @relation("task_blocking")
   timesheetEntries TimesheetEntry[]
 
   @@index([tenantId, status])
@@ -5049,10 +5341,10 @@ model TaskComment {
   content          String
   createdAt        DateTime @default(now())
 
-  tenant         Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  task           Task       @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  authorEmployee Employee?  @relation(fields: [authorEmployeeId], references: [id], onDelete: SetNull)
-  authorUser     User?      @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+  tenant         Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  task           Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorEmployee Employee? @relation(fields: [authorEmployeeId], references: [id], onDelete: SetNull)
+  authorUser     User?     @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
 
   @@index([taskId, createdAt])
   @@index([tenantId])
@@ -5095,25 +5387,25 @@ enum TimesheetStatus {
 }
 
 model TimesheetEntry {
-  id          String           @id @default(uuid())
-  tenantId    String
-  employeeId  String
-  taskId      String?
-  projectId   String?
+  id             String          @id @default(uuid())
+  tenantId       String
+  employeeId     String
+  taskId         String?
+  projectId      String?
   // Kunci idempotensi upsert: kolom non-nullable agar UNIQUE benar-benar
   // ditegakkan Postgres (NULL ≠ NULL membuat unique nullable tidak protektif).
   // '' berarti "tidak ada task / tidak ada project eksplisit".
-  rowKey      String           @default("")
-  workDate    DateTime // date-only (midnight) hari kerja
-  hours       Decimal          @db.Decimal(5, 2)
-  description String?
-  billable    Boolean          @default(true)
-  status      TimesheetStatus  @default(DRAFT)
+  rowKey         String          @default("")
+  workDate       DateTime // date-only (midnight) hari kerja
+  hours          Decimal         @db.Decimal(5, 2)
+  description    String?
+  billable       Boolean         @default(true)
+  status         TimesheetStatus @default(DRAFT)
   rejectedReason String?
-  approvedBy  String?
-  approvedAt  DateTime?
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
+  approvedBy     String?
+  approvedAt     DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
@@ -5127,7 +5419,6 @@ model TimesheetEntry {
   @@index([taskId])
 }
 
-
 // =======================================================================
 // INTERNAL COMMUNICATION HUB / FORUM (GAP-03)
 // Spesifikasi: gaps-audit/03-deep-dive.md (GAP-03)
@@ -5138,28 +5429,28 @@ model TimesheetEntry {
 // =======================================================================
 
 model ForumThread {
-  id             String            @id @default(uuid())
-  tenantId       String
-  authorUserId   String
-  type           ForumThreadType   @default(DISCUSSION)
-  title          String?
-  content        String            @db.Text
-  attachments    Json              @default("[]")
-  visibility     ForumVisibility   @default(PUBLIC)
-  departmentId   String?
-  pollOptions    Json?
-  eventDate      DateTime?
-  eventLocation  String?
-  isPinned       Boolean           @default(false)
-  isLocked       Boolean           @default(false)
-  viewCount      Int               @default(0)
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
-  deletedAt      DateTime?
+  id            String          @id @default(uuid())
+  tenantId      String
+  authorUserId  String
+  type          ForumThreadType @default(DISCUSSION)
+  title         String?
+  content       String          @db.Text
+  attachments   Json            @default("[]")
+  visibility    ForumVisibility @default(PUBLIC)
+  departmentId  String?
+  pollOptions   Json?
+  eventDate     DateTime?
+  eventLocation String?
+  isPinned      Boolean         @default(false)
+  isLocked      Boolean         @default(false)
+  viewCount     Int             @default(0)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  deletedAt     DateTime?
 
-  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  author     User        @relation(fields: [authorUserId], references: [id], onDelete: Restrict)
-  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  tenant     Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  author     User            @relation(fields: [authorUserId], references: [id], onDelete: Restrict)
+  department Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   comments   ForumComment[]
   reactions  ForumReaction[]
   mentions   ForumMention[]
@@ -5172,25 +5463,25 @@ model ForumThread {
 }
 
 model ForumComment {
-  id              String   @id @default(uuid())
+  id              String    @id @default(uuid())
   tenantId        String
   threadId        String
   parentCommentId String?
   authorUserId    String
-  content         String   @db.Text
-  attachments     Json     @default("[]")
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  content         String    @db.Text
+  attachments     Json      @default("[]")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
   deletedAt       DateTime?
 
-  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  thread   ForumThread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
-  parent   ForumComment? @relation("forum_nested_comments", fields: [parentCommentId], references: [id], onDelete: SetNull)
-  replies  ForumComment[] @relation("forum_nested_comments")
+  tenant    Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  thread    ForumThread     @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  parent    ForumComment?   @relation("forum_nested_comments", fields: [parentCommentId], references: [id], onDelete: SetNull)
+  replies   ForumComment[]  @relation("forum_nested_comments")
   reactions ForumReaction[]
-  author   User          @relation(fields: [authorUserId], references: [id], onDelete: Restrict)
-  mentions ForumMention[]
-  reports  ForumReport[]
+  author    User            @relation(fields: [authorUserId], references: [id], onDelete: Restrict)
+  mentions  ForumMention[]
+  reports   ForumReport[]
 
   @@index([threadId, createdAt])
   @@index([tenantId])
@@ -5207,10 +5498,10 @@ model ForumReaction {
   reactionType ForumReactionType @default(LIKE)
   createdAt    DateTime          @default(now())
 
-  tenant  Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  thread  ForumThread? @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  tenant  Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  thread  ForumThread?  @relation(fields: [threadId], references: [id], onDelete: Cascade)
   comment ForumComment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
-  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([targetType, threadId, commentId, userId, reactionType])
   @@index([tenantId, targetType])
@@ -5219,19 +5510,19 @@ model ForumReaction {
 }
 
 model ForumMention {
-  id               String   @id @default(uuid())
-  tenantId         String
-  threadId         String?
-  commentId        String?
-  mentionedUserId  String?
+  id                  String   @id @default(uuid())
+  tenantId            String
+  threadId            String?
+  commentId           String?
+  mentionedUserId     String?
   mentionedEmployeeId String?
-  isRead           Boolean  @default(false)
-  createdAt        DateTime @default(now())
+  isRead              Boolean  @default(false)
+  createdAt           DateTime @default(now())
 
-  tenant            Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  thread            ForumThread? @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  tenant            Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  thread            ForumThread?  @relation(fields: [threadId], references: [id], onDelete: Cascade)
   comment           ForumComment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
-  mentionedEmployee Employee?    @relation(fields: [mentionedEmployeeId], references: [id], onDelete: SetNull)
+  mentionedEmployee Employee?     @relation(fields: [mentionedEmployeeId], references: [id], onDelete: SetNull)
 
   @@index([tenantId, mentionedEmployeeId, isRead])
   @@index([threadId])
@@ -5251,11 +5542,11 @@ model ForumReport {
   reviewedAt DateTime?
   createdAt  DateTime          @default(now())
 
-  tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  thread   ForumThread? @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  thread   ForumThread?  @relation(fields: [threadId], references: [id], onDelete: Cascade)
   comment  ForumComment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
-  reporter User         @relation("forum_reporter", fields: [reportedBy], references: [id], onDelete: Restrict)
-  reviewer User?        @relation("forum_reviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
+  reporter User          @relation("forum_reporter", fields: [reportedBy], references: [id], onDelete: Restrict)
+  reviewer User?         @relation("forum_reviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
 
   @@index([tenantId, status, createdAt(sort: Desc)])
   @@index([threadId])
@@ -5304,31 +5595,31 @@ enum ForumReportStatus {
 // =======================================================================
 
 model CompSalaryStructure {
-  id            String   @id @default(uuid())
-  tenantId      String
-  jobFamily     String
-  grade         String
+  id              String    @id @default(uuid())
+  tenantId        String
+  jobFamily       String
+  grade           String
   // Multi-dimensional organizational structure (Talenta parity: entitas, cabang, organisasi, jabatan, job level, class)
-  entityId      String?
-  branchId      String?
-  departmentId  String?
-  positionId    String?
-  jobLevel      String?
+  entityId        String?
+  branchId        String?
+  departmentId    String?
+  positionId      String?
+  jobLevel        String?
   employmentClass String? // e.g. KARYAWAN_TETAP, KONTRAK, MAGANG, FREELANCE
-  minSalary     Decimal  @db.Decimal(18, 2)
-  midSalary     Decimal  @db.Decimal(18, 2)
-  maxSalary     Decimal  @db.Decimal(18, 2)
-  currency      String   @default("IDR")
-  effectiveDate DateTime @db.Date
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  deletedAt     DateTime?
+  minSalary       Decimal   @db.Decimal(18, 2)
+  midSalary       Decimal   @db.Decimal(18, 2)
+  maxSalary       Decimal   @db.Decimal(18, 2)
+  currency        String    @default("IDR")
+  effectiveDate   DateTime  @db.Date
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  entity   TenantEntity? @relation(fields: [entityId], references: [id], onDelete: SetNull)
-  branch   Department?   @relation("CompStructureBranch", fields: [branchId], references: [id], onDelete: SetNull)
-  department Department?  @relation("CompStructureDepartment", fields: [departmentId], references: [id], onDelete: SetNull)
-  position Position?     @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  tenant     Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  entity     TenantEntity? @relation(fields: [entityId], references: [id], onDelete: SetNull)
+  branch     Department?   @relation("CompStructureBranch", fields: [branchId], references: [id], onDelete: SetNull)
+  department Department?   @relation("CompStructureDepartment", fields: [departmentId], references: [id], onDelete: SetNull)
+  position   Position?     @relation(fields: [positionId], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, jobFamily, grade, effectiveDate])
   @@index([tenantId, jobFamily])
@@ -5342,49 +5633,49 @@ model CompSalaryStructure {
 }
 
 model CompReviewCycle {
-  id               String              @id @default(uuid())
-  tenantId         String
-  name             String
-  type             CompReviewCycleType @default(ANNUAL)
-  status           CompReviewStatus    @default(DRAFT)
-  effectiveDate    DateTime            @db.Date
-  totalBudget      Decimal?            @db.Decimal(18, 2)
-  allocatedBudget  Decimal             @default(0) @db.Decimal(18, 2)
-  createdBy        String
-  approvedBy       String?
-  createdAt        DateTime            @default(now())
-  approvedAt       DateTime?
-  deletedAt        DateTime?
+  id              String              @id @default(uuid())
+  tenantId        String
+  name            String
+  type            CompReviewCycleType @default(ANNUAL)
+  status          CompReviewStatus    @default(DRAFT)
+  effectiveDate   DateTime            @db.Date
+  totalBudget     Decimal?            @db.Decimal(18, 2)
+  allocatedBudget Decimal             @default(0) @db.Decimal(18, 2)
+  createdBy       String
+  approvedBy      String?
+  createdAt       DateTime            @default(now())
+  approvedAt      DateTime?
+  deletedAt       DateTime?
 
-  tenant     Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  creator    User          @relation("comp_cycle_creator", fields: [createdBy], references: [id], onDelete: Restrict)
-  approver   User?         @relation("comp_cycle_approver", fields: [approvedBy], references: [id], onDelete: SetNull)
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  creator     User             @relation("comp_cycle_creator", fields: [createdBy], references: [id], onDelete: Restrict)
+  approver    User?            @relation("comp_cycle_approver", fields: [approvedBy], references: [id], onDelete: SetNull)
   adjustments CompAdjustment[]
-  bonuses    CompBonus[]
+  bonuses     CompBonus[]
 
   @@index([tenantId, status])
   @@index([tenantId, effectiveDate])
 }
 
 model CompAdjustment {
-  id                   String                @id @default(uuid())
+  id                   String               @id @default(uuid())
   tenantId             String
   reviewCycleId        String?
   employeeId           String
-  currentSalary        Decimal               @db.Decimal(18, 2)
-  proposedSalary       Decimal               @db.Decimal(18, 2)
-  adjustmentType       CompAdjustmentType    @default(MERIT)
-  adjustmentPercentage Decimal?              @db.Decimal(7, 2)
-  performanceRating    Decimal?              @db.Decimal(3, 1) // performance score 1.0-5.0 (Talenta performance-based comp)
-  reason               String?               @db.Text
-  status               CompAdjustmentStatus  @default(PENDING)
+  currentSalary        Decimal              @db.Decimal(18, 2)
+  proposedSalary       Decimal              @db.Decimal(18, 2)
+  adjustmentType       CompAdjustmentType   @default(MERIT)
+  adjustmentPercentage Decimal?             @db.Decimal(7, 2)
+  performanceRating    Decimal?             @db.Decimal(3, 1) // performance score 1.0-5.0 (Talenta performance-based comp)
+  reason               String?              @db.Text
+  status               CompAdjustmentStatus @default(PENDING)
   approvedBy           String?
   approvedAt           DateTime?
-  effectiveDate        DateTime              @db.Date
-  syncedToPayroll      Boolean               @default(false)
+  effectiveDate        DateTime             @db.Date
+  syncedToPayroll      Boolean              @default(false)
   syncedAt             DateTime?
-  createdAt            DateTime              @default(now())
-  updatedAt            DateTime              @updatedAt
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
 
   tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   reviewCycle CompReviewCycle? @relation(fields: [reviewCycleId], references: [id], onDelete: SetNull)
@@ -5435,17 +5726,17 @@ enum CompAdjustmentStatus {
 
 // Salary adjustment matrix: maps performance rating bands to adjustment % (Talenta "salary adjustment matrix")
 model CompAdjustmentMatrix {
-  id             String   @id @default(uuid())
-  tenantId       String
-  name           String
-  matrixType     CompMatrixType @default(MERIT)
-  minRating      Decimal  @db.Decimal(3, 1)
-  maxRating      Decimal  @db.Decimal(3, 1)
-  adjustmentPct  Decimal  @db.Decimal(5, 2)
-  isActive       Boolean  @default(true)
-  effectiveDate  DateTime @db.Date
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id            String         @id @default(uuid())
+  tenantId      String
+  name          String
+  matrixType    CompMatrixType @default(MERIT)
+  minRating     Decimal        @db.Decimal(3, 1)
+  maxRating     Decimal        @db.Decimal(3, 1)
+  adjustmentPct Decimal        @db.Decimal(5, 2)
+  isActive      Boolean        @default(true)
+  effectiveDate DateTime       @db.Date
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
@@ -5455,26 +5746,26 @@ model CompAdjustmentMatrix {
 
 // Eligibility criteria: defines which employees qualify for compensation adjustments (Talenta "kriteria kelayakan")
 model CompEligibilityCriteria {
-  id             String   @id @default(uuid())
-  tenantId       String
-  name           String
-  scope          CompEligibilityScope @default(ALL)
-  gradeId        String?
-  jobFamily      String?
-  departmentId   String?
-  positionId     String?
-  employeeId     String?
+  id               String               @id @default(uuid())
+  tenantId         String
+  name             String
+  scope            CompEligibilityScope @default(ALL)
+  gradeId          String?
+  jobFamily        String?
+  departmentId     String?
+  positionId       String?
+  employeeId       String?
   minServiceMonths Int?
-  isActive       Boolean  @default(true)
-  effectiveFrom  DateTime @db.Date
-  effectiveTo    DateTime?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  isActive         Boolean              @default(true)
+  effectiveFrom    DateTime             @db.Date
+  effectiveTo      DateTime?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  grade   Grade?   @relation(fields: [gradeId], references: [id], onDelete: SetNull)
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  grade      Grade?      @relation(fields: [gradeId], references: [id], onDelete: SetNull)
   department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  position Position? @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  position   Position?   @relation(fields: [positionId], references: [id], onDelete: SetNull)
 
   @@index([tenantId, scope, isActive])
   @@index([tenantId, effectiveFrom])
@@ -5482,28 +5773,28 @@ model CompEligibilityCriteria {
 
 // Bonus management: performance/sign-on/retention bonuses (Talenta bonus management)
 model CompBonus {
-  id              String   @id @default(uuid())
+  id              String          @id @default(uuid())
   tenantId        String
   employeeId      String
   reviewCycleId   String?
-  bonusType       CompBonusType @default(PERFORMANCE)
-  amount          Decimal  @db.Decimal(18, 2)
-  currency        String   @default("IDR")
-  payoutDate      DateTime? @db.Date
+  bonusType       CompBonusType   @default(PERFORMANCE)
+  amount          Decimal         @db.Decimal(18, 2)
+  currency        String          @default("IDR")
+  payoutDate      DateTime?       @db.Date
   status          CompBonusStatus @default(PENDING)
   approvedBy      String?
   approvedAt      DateTime?
   paidAt          DateTime?
-  reason          String?  @db.Text
-  syncedToPayroll Boolean  @default(false)
+  reason          String?         @db.Text
+  syncedToPayroll Boolean         @default(false)
   syncedAt        DateTime?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
 
-  tenant      Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  employee    Employee   @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  employee    Employee         @relation(fields: [employeeId], references: [id], onDelete: Restrict)
   reviewCycle CompReviewCycle? @relation(fields: [reviewCycleId], references: [id], onDelete: SetNull)
-  approver    User?      @relation("comp_bonus_approver", fields: [approvedBy], references: [id], onDelete: SetNull)
+  approver    User?            @relation("comp_bonus_approver", fields: [approvedBy], references: [id], onDelete: SetNull)
 
   @@index([tenantId, employeeId])
   @@index([tenantId, status])
@@ -5513,20 +5804,20 @@ model CompBonus {
 
 // Audit trail: logs every compensation change for compliance (Talenta audit trail)
 model CompChangeLog {
-  id          String   @id @default(uuid())
-  tenantId    String
-  employeeId  String?
-  structureId String?
-  cycleId     String?
+  id           String           @id @default(uuid())
+  tenantId     String
+  employeeId   String?
+  structureId  String?
+  cycleId      String?
   adjustmentId String?
-  bonusId     String?
-  action      CompChangeAction
-  fieldName   String?
-  oldValue    String?
-  newValue    String?
-  changedBy   String
-  changedAt   DateTime  @default(now())
-  reason      String?  @db.Text
+  bonusId      String?
+  action       CompChangeAction
+  fieldName    String?
+  oldValue     String?
+  newValue     String?
+  changedBy    String
+  changedAt    DateTime         @default(now())
+  reason       String?          @db.Text
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
@@ -5622,6 +5913,66 @@ model ScheduledReport {
   @@index([isActive, nextRunAt])
 }
 
+// =======================================================================
+// ANALYTICS - Custom Dashboard & Widget (Gap vs Talenta: customizable dashboard)
+// =======================================================================
+
+enum DashboardWidgetType {
+  HEADCOUNT
+  ATTENDANCE
+  LEAVE
+  PAYROLL
+  TURNOVER
+  RECRUITMENT
+  PERFORMANCE
+  BRADFORD
+  FLIGHT_RISK
+  GENDER_PAY_GAP
+  WORKFORCE_COST
+}
+
+model CustomDashboard {
+  id          String   @id @default(uuid())
+  tenantId    String
+  name        String
+  description String?
+  isDefault   Boolean  @default(false)
+  layout      Json     @default("{}") // widget positions & grid config
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant  Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user    User?             @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+  widgets DashboardWidget[]
+
+  @@index([tenantId])
+  @@index([tenantId, isDefault])
+}
+
+model DashboardWidget {
+  id          String              @id @default(uuid())
+  dashboardId String
+  tenantId    String
+  type        DashboardWidgetType
+  title       String
+  positionX   Int                 @default(0)
+  positionY   Int                 @default(0)
+  width       Int                 @default(4)
+  height      Int                 @default(3)
+  config      Json                @default("{}") // widget-specific filters/options
+  isVisible   Boolean             @default(true)
+  sortOrder   Int                 @default(0)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  dashboard CustomDashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  tenant    Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId])
+  @@index([dashboardId])
+  @@index([tenantId, type])
+}
 
 // =======================================================================
 // OPEN API � Webhook Engine (OA-03, GAP-18)
@@ -5634,7 +5985,7 @@ enum WebhookDeliveryStatus {
 }
 
 model WebhookEndpoint {
-  id          String   @id @default(uuid())
+  id          String    @id @default(uuid())
   tenantId    String
   url         String // tujuan HTTP POST
   description String?
@@ -5642,10 +5993,10 @@ model WebhookEndpoint {
   events      String[]
   // Secret HMAC (disimpan sebagai hash sha256; plaintext hanya ditampilkan sekali saat dibuat).
   secretHash  String
-  isActive    Boolean  @default(true)
+  isActive    Boolean   @default(true)
   createdBy   String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
 
   deliveries WebhookDelivery[]
@@ -5654,20 +6005,20 @@ model WebhookEndpoint {
 }
 
 model WebhookDelivery {
-  id          String                @id @default(uuid())
-  tenantId    String
-  endpointId  String
-  event       String // nama domain event
-  payload     Json
-  status      WebhookDeliveryStatus @default(PENDING)
-  attempts    Int                   @default(0)
-  nextRetryAt DateTime?
-  deliveredAt DateTime?
+  id             String                @id @default(uuid())
+  tenantId       String
+  endpointId     String
+  event          String // nama domain event
+  payload        Json
+  status         WebhookDeliveryStatus @default(PENDING)
+  attempts       Int                   @default(0)
+  nextRetryAt    DateTime?
+  deliveredAt    DateTime?
   responseStatus Int?
   responseBody   String?
   errorMsg       String?
-  createdAt   DateTime              @default(now())
-  updatedAt   DateTime              @updatedAt
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
 
   endpoint WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
 
@@ -5705,4 +6056,3 @@ model SandboxEnvironment {
 
   @@index([tenantId, createdAt])
 }
-

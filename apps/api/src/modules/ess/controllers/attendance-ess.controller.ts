@@ -2,11 +2,14 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Body,
   Param,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { PermissionGuard } from '@common/guards/permission.guard';
@@ -14,6 +17,7 @@ import { Permissions } from '@common/decorators/permissions.decorator';
 import { TenantId } from '@common/decorators/tenant.decorator';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { AttendanceService } from '@modules/attendance/services/attendance.service';
+import { extractClientIp } from '@modules/attendance/controllers/attendance.controller';
 import { ClockInDto } from '@modules/attendance/dto/clock-in.dto';
 import { ClockOutDto } from '@modules/attendance/dto/clock-out.dto';
 import { AttendanceCorrectionDto } from '@modules/attendance/dto/attendance-correction.dto';
@@ -32,8 +36,11 @@ export class AttendanceEssController {
     @TenantId() tenantId: string,
     @CurrentUser('employeeId') employeeId: string,
     @Body() dto: ClockInDto,
+    @Req() req: Request,
   ) {
-    return this.attendanceService.clockIn(tenantId, employeeId, dto);
+    return this.attendanceService.clockIn(tenantId, employeeId, dto, {
+      clientIp: extractClientIp(req),
+    });
   }
 
   @Post('clock-out')
@@ -43,8 +50,11 @@ export class AttendanceEssController {
     @TenantId() tenantId: string,
     @CurrentUser('employeeId') employeeId: string,
     @Body() dto: ClockOutDto,
+    @Req() req: Request,
   ) {
-    return this.attendanceService.clockOut(tenantId, employeeId, dto);
+    return this.attendanceService.clockOut(tenantId, employeeId, dto, {
+      clientIp: extractClientIp(req),
+    });
   }
 
   @Get('attendance')
@@ -66,6 +76,52 @@ export class AttendanceEssController {
       endDate,
       status: status as any,
     });
+  }
+
+  @Get('attendance/weekly')
+  @Permissions('ess:attendance:read')
+  @ApiOperation({ summary: 'My weekly attendance grid (GAP G2)' })
+  @ApiQuery({ name: 'date', required: false, description: 'Tanggal acuan dalam minggu (default hari ini)' })
+  getAttendanceWeekly(
+    @TenantId() tenantId: string,
+    @CurrentUser('employeeId') employeeId: string,
+    @Query('date') date?: string,
+  ) {
+    return this.attendanceService.getEssWeekly(tenantId, employeeId, date);
+  }
+
+  // GAP Talenta Mobile: request attendance correction dari ESS.
+  // Delegasi ke AttendanceService.correct(recordId, employeeId, dto) — sama dengan web.
+  @Put('attendance/correction/:recordId')
+  @Permissions('ess:attendance:clock')
+  @ApiOperation({ summary: 'Request attendance correction for my own record (Talenta parity)' })
+  requestCorrectionByRecord(
+    @TenantId() tenantId: string,
+    @Param('recordId') recordId: string,
+    @CurrentUser('employeeId') employeeId: string,
+    @Body() dto: AttendanceCorrectionDto,
+  ) {
+    return this.attendanceService.correct(tenantId, recordId, employeeId, dto);
+  }
+
+  @Get('attendance/corrections')
+  @Permissions('ess:attendance:read')
+  @ApiOperation({ summary: 'My attendance correction requests (Talenta parity)' })
+  getMyCorrections(
+    @TenantId() tenantId: string,
+    @CurrentUser('employeeId') employeeId: string,
+  ) {
+    return this.attendanceService.findCorrectionsByRequester(tenantId, employeeId);
+  }
+
+  @Get('attendance/today')
+  @Permissions('ess:attendance:read')
+  @ApiOperation({ summary: 'My attendance status today (GAP G2)' })
+  getAttendanceToday(
+    @TenantId() tenantId: string,
+    @CurrentUser('employeeId') employeeId: string,
+  ) {
+    return this.attendanceService.getToday(tenantId, employeeId);
   }
 
   @Post('attendance/correction')

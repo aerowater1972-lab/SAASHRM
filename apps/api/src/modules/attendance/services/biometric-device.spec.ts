@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { createHmac } from 'crypto';
 import { BiometricService } from './biometric.service';
+import { LivenessService } from './liveness.service';
 import { PrismaService } from '@common/prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
 
@@ -18,6 +19,8 @@ describe('BiometricService - device registry + batch ingest', () => {
     if (key === 'FACE_MATCH_THRESHOLD') return 0.85;
     return fallback;
   }) };
+  // Liveness hanya dipakai pada alur enroll FACE (di luar cakupan spec ini).
+  const mockLiveness = { assertToken: jest.fn() };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -25,6 +28,7 @@ describe('BiometricService - device registry + batch ingest', () => {
         BiometricService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: ConfigService, useValue: mockConfig },
+        { provide: LivenessService, useValue: mockLiveness },
       ],
     }).compile();
     service = module.get<BiometricService>(BiometricService);

@@ -23,6 +23,7 @@ import {
   fetchPayslips,
   fetchPayslip,
   generatePayslipPdf,
+  generatePayslipPdfWithPassword,
   acknowledgePayslip,
   fetchSalaryComponents,
   createSalaryComponent,
@@ -200,6 +201,14 @@ export function useGeneratePayslipPdf() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => generatePayslipPdf(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['payroll', 'payslips'] }),
+  });
+}
+
+export function useGeneratePayslipPdfWithPassword() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, password }: { id: string; password?: string }) => generatePayslipPdfWithPassword(id, password),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['payroll', 'payslips'] }),
   });
 }

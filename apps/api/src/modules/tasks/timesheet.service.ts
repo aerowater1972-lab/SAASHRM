@@ -1,7 +1,8 @@
-import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+﻿import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '@common/prisma/prisma.service';
+import { assertNotSelfApproval } from '@common/util/approval.util';
 import { AuditService } from '@modules/admin/services/audit.service';
-import { PayrollPeriodStatus, TimesheetStatus, Prisma } from '@prisma/client';
+import { PayrollPeriodStatus, TimesheetStatus, Prisma, RequestStatus, AttendanceStatus } from '@prisma/client';
 
 export interface TimesheetCell {
   entryId: string | null;
@@ -28,6 +29,21 @@ export interface WeeklyTimesheet {
   dayTotals: Record<string, number>;
   grandTotal: number;
   locked: boolean;
+  warnings: TimesheetDayWarning[];
+}
+
+export interface TimesheetDayWarning {
+  workDate: string;
+  code: 'OVER_24H' | 'FUTURE' | 'LEAVE' | 'HOLIDAY' | 'ABSENT' | 'NO_ATTENDANCE' | 'OVER_ATTENDANCE';
+  message: string;
+}
+
+export interface ApprovedTimesheetSummaryRow {
+  employeeId: string;
+  employeeName: string | null;
+  approvedHours: number;
+  billableHours: number;
+  nonBillableHours: number;
 }
 
 const toDateOnly = (d: Date): string => d.toISOString().slice(0, 10);
@@ -128,6 +144,155 @@ export class TimesheetService {
       grandTotal = Math.round((grandTotal + hours) * 100) / 100;
     }
 
+    // ====================== P1: warnings ======================
+    // 1) Fetch attendance + leave + holiday in bulk (avoid N+1 per day)
+    const attendanceRecords = await this.prisma.attendanceRecord.findMany({
+      where: {
+        tenantId,
+        employeeId,
+        date: { gte: start, lte: end },
+      },
+      select: {
+        id: true,
+        date: true,
+        clockIn: true,
+        clockOut: true,
+        overtimeMinutes: true,
+        isSuspicious: true,
+        status: true,
+      },
+    });
+
+    const leaveRequests = await this.prisma.leaveRequest.findMany({
+      where: {
+        tenantId,
+        employeeId,
+        status: { in: [RequestStatus.APPROVED, RequestStatus.PENDING] },
+        OR: [
+          { startDate: { lte: end }, endDate: { gte: start } },
+        ],
+      },
+      select: {
+        id: true,
+        startDate: true,
+        endDate: true,
+        leaveTypeId: true,
+        status: true,
+      },
+    });
+
+    const holidays = await this.prisma.holidayCalendar.findMany({
+      where: {
+        tenantId,
+        date: { gte: start, lte: end },
+      },
+      select: {
+        id: true,
+        date: true,
+        name: true,
+        type: true,
+      },
+    });
+
+    // Build O(1) lookup maps for the day-level checks
+    const attendanceByDate = new Map<string, any>();
+    for (const ar of attendanceRecords) {
+      attendanceByDate.set(toDateOnly(ar.date), ar);
+    }
+
+    const holidaysByDate = new Map<string, any>();
+    for (const h of holidays) {
+      holidaysByDate.set(toDateOnly(h.date), h);
+    }
+
+    const leaveByDate = new Map<string, any>();
+    for (const lr of leaveRequests) {
+      const startKey = toDateOnly(lr.startDate);
+      const endKey = toDateOnly(lr.endDate);
+      const endMs = new Date(endKey).getTime();
+      for (let d = new Date(startKey); d.getTime() <= endMs; ) {
+        const k = toDateOnly(d);
+        if (!leaveByDate.has(k)) leaveByDate.set(k, []);
+        leaveByDate.get(k)!.push(lr);
+        d.setUTCDate(d.getUTCDate() + 1);
+      }
+    }
+
+    const warnings: TimesheetDayWarning[] = [];
+    for (const day of days) {
+      // OVER_24H: total hours > 24
+      const dayTotal = dayTotals[day] ?? 0;
+      if (dayTotal > 24) {
+        warnings.push({
+          workDate: day,
+          code: 'OVER_24H',
+          message: `Total jam ${dayTotal} > batas 24 jam`,
+        });
+      }
+
+      // FUTURE: jadwal di masa depan (periksa terlepas dari jam kerja)
+      const [y, m, d] = day.split('-').map(Number);
+      const todayISO = toDateOnly(new Date());
+      if (day > todayISO) {
+        warnings.push({
+          workDate: day,
+          code: 'FUTURE',
+          message: 'Tanggal jadwal di masa depan',
+        });
+      }
+
+      // LEAVE: karyawan sedang cuti (APPROVED/PENDING)
+      const leaves = leaveByDate.get(day) ?? [];
+      if (leaves.length > 0) {
+        const types = leaves.map((l: any) => l.leaveTypeId).join(', ');
+        warnings.push({
+          workDate: day,
+          code: 'LEAVE',
+          message: `Cuti: ${types} (${leaves.length} hari)`,
+        });
+      }
+
+      // HOLIDAY: hari libur (nasional/perusahaan/agama)
+      const holiday = holidaysByDate.get(day);
+      if (holiday) {
+        warnings.push({
+          workDate: day,
+          code: 'HOLIDAY',
+          message: holiday.name,
+        });
+      }
+
+      // NO_ATTENDANCE: ada entri timesheet tapi tidak ada rekam attendance
+      const tsEntry = entries.find((e: any) => toDateOnly(e.workDate) === day);
+      if (tsEntry && !attendanceByDate.has(day)) {
+        warnings.push({
+          workDate: day,
+          code: 'NO_ATTENDANCE',
+          message: 'Tidak ada rekam attendance untuk hari ini',
+        });
+      }
+
+      // ABSENT: ada rekam attendance dengan status ABSENT namun tidak ada timesheet
+      const att = attendanceByDate.get(day);
+      if (att && att.status === AttendanceStatus.ABSENT && !tsEntry) {
+        warnings.push({
+          workDate: day,
+          code: 'ABSENT',
+          message: 'Karyawan ABSENT (tidak masuk kantor)',
+        });
+      }
+
+      // OVER_ATTENDANCE: attendance melebihi batas (overtimeMinutes > 0)
+      if (att && att.overtimeMinutes && att.overtimeMinutes > 0) {
+        warnings.push({
+          workDate: day,
+          code: 'OVER_ATTENDANCE',
+          message: `OL ${att.overtimeMinutes} menit`,
+        });
+      }
+    }
+    // ==========================================================
+
     return {
       weekStart: toDateOnly(start),
       weekEnd: toDateOnly(end),
@@ -136,6 +301,7 @@ export class TimesheetService {
       dayTotals,
       grandTotal,
       locked: await this.isRangeLocked(tenantId, start, end),
+      warnings,
     };
   }
 
@@ -165,12 +331,14 @@ export class TimesheetService {
       if (!proj) throw new NotFoundException('Proyek tidak ditemukan');
     }
 
-    // Cari entri existing: Prisma tidak bisa lookup NULL pada unique compound,
-    // jadi cari manual lalu create/update.
-    const where = dto.taskId
-      ? { employeeId_taskId_workDate: { employeeId, taskId: dto.taskId, workDate } }
-      : { employeeId_taskId_workDate: { employeeId, taskId: null as any, workDate } };
-    const existing = await this.prisma.timesheetEntry.findUnique({ where });
+    // rowKey unik (employeeId, rowKey, workDate) mengkode (taskId, projectId);
+    // baris project-only (taskId NULL) dapat di-lookup seragam karena rowKey
+    // bukan NULL, sehingga 2 proyek berbeda di hari yang sama tidak saling
+    // menimpa (bug B-1).
+    const rowKey = 'task:' + (dto.taskId ?? '') + '|proj:' + (dto.projectId ?? '');
+    const existing = await this.prisma.timesheetEntry.findUnique({
+      where: { employeeId_rowKey_workDate: { employeeId, rowKey, workDate } },
+    });
     const payload = {
       hours: new Prisma.Decimal(dto.hours),
       description: dto.description ?? null,
@@ -227,14 +395,33 @@ export class TimesheetService {
     return { submitted: result.count };
   }
 
-  async reviewEntry(tenantId: string, entryId: string, approve: boolean, approverId: string) {
+  async reviewEntry(tenantId: string, entryId: string, approve: boolean, approverId: string, rejectReason?: string) {
     const entry = await this.prisma.timesheetEntry.findFirst({ where: { id: entryId, tenantId } });
     if (!entry) throw new NotFoundException('Entri timesheet tidak ditemukan');
+    // Guard alur (bug B-2): hanya SUBMITTED yang bisa diputuskan; cegah
+    // approve langsung dari DRAFT, keputusan ganda, dan self-approval.
+    if (entry.status !== TimesheetStatus.SUBMITTED) {
+      throw new BadRequestException(`Entri berstatus ${entry.status} — hanya entri SUBMITTED yang bisa di-approve/reject`);
+    }
+    await assertNotSelfApproval(this.prisma, approverId, entry.employeeId);
+    if (!approve && (!rejectReason || !rejectReason.trim())) {
+      throw new BadRequestException('Alasan reject wajib diisi');
+    }
     const updated = await this.prisma.timesheetEntry.update({
       where: { id: entryId },
-      data: { status: approve ? TimesheetStatus.APPROVED : TimesheetStatus.REJECTED, approvedBy: approverId, approvedAt: new Date() },
+      data: {
+        status: approve ? TimesheetStatus.APPROVED : TimesheetStatus.REJECTED,
+        approvedBy: approverId,
+        approvedAt: new Date(),
+        rejectedReason: approve ? null : rejectReason!.trim(),
+      },
     });
-    await this.audit.ingest({ tenantId, module: 'attendance', entity: 'timesheet_entry', entityId: entryId, action: approve ? 'APPROVE' : 'REJECT', changedBy: approverId });
+    await this.audit.ingest({
+      tenantId, module: 'attendance', entity: 'timesheet_entry', entityId: entryId,
+      action: approve ? 'APPROVE' : 'REJECT', changedBy: approverId,
+      oldValue: { status: entry.status },
+      newValue: { status: updated.status, rejectedReason: (updated as any).rejectedReason ?? null },
+    });
     return updated;
   }
 

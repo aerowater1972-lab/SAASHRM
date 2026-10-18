@@ -1,13 +1,18 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '@common/prisma/prisma.service';
+import { EventBusService } from '@modules/shared/events/event-bus.service';
+import { DomainEventType } from '@modules/shared/events/event-registry';
 import { paginate, Paginated } from '@common/prisma/pagination.util';
-import { CreateJobPostingDto } from '../dto/create-job-posting.dto';
+import { CreateJobPostingDto, PostingChannel } from '../dto/create-job-posting.dto';
 import { JobPostingListQueryDto } from '../dto/job-posting-list-query.dto';
 import { Prisma, PostingStatus, JobPosting } from '@prisma/client';
 
 @Injectable()
 export class JobPostingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly eventBus: EventBusService,
+  ) {}
 
   async create(tenantId: string, dto: CreateJobPostingDto) {
     return this.prisma.jobPosting.create({
@@ -22,6 +27,7 @@ export class JobPostingService {
         maxSalary: dto.maxSalary,
         employmentType: dto.employmentType,
         location: dto.location,
+        closingDate: dto.closingDate ? new Date(dto.closingDate) : null,
         slots: dto.slots ?? 1,
         requisitionId: dto.requisitionId,
       },
@@ -96,7 +102,7 @@ export class JobPostingService {
     });
   }
 
-  async publish(tenantId: string, id: string) {
+  async publish(tenantId: string, id: string, changedBy?: string) {
     const posting = await this.findOne(tenantId, id);
     if (posting.status !== PostingStatus.DRAFT) {
       throw new BadRequestException('Only draft postings can be published');
@@ -119,20 +125,151 @@ export class JobPostingService {
       }
     }
 
-    return this.prisma.jobPosting.update({
+    const updated = await this.prisma.jobPosting.update({
       where: { id },
       data: { status: PostingStatus.PUBLISHED, postedAt: new Date() },
     });
+
+    // Activity log (Talenta menu 5).
+    await this.eventBus.publishTyped(
+      DomainEventType.DATA_CHANGED,
+      {
+        module: 'recruitment',
+        entity: 'recruitment.jobPosting',
+        entityId: id,
+        action: 'PUBLISH',
+        changedBy: changedBy || 'system',
+        diff: { old: { status: PostingStatus.DRAFT }, new: { status: PostingStatus.PUBLISHED } },
+        tenantId,
+      },
+      { aggregateId: id, tenantId, userId: changedBy || 'system' },
+    );
+
+    return updated;
   }
 
-  async close(tenantId: string, id: string) {
+  async close(tenantId: string, id: string, changedBy?: string) {
     const posting = await this.findOne(tenantId, id);
     if (posting.status === PostingStatus.CLOSED) {
       throw new BadRequestException('Job posting is already closed');
     }
-    return this.prisma.jobPosting.update({
+    const updated = await this.prisma.jobPosting.update({
       where: { id },
       data: { status: PostingStatus.CLOSED, closedAt: new Date() },
     });
+
+    // Activity log (Talenta menu 5).
+    await this.eventBus.publishTyped(
+      DomainEventType.DATA_CHANGED,
+      {
+        module: 'recruitment',
+        entity: 'recruitment.jobPosting',
+        entityId: id,
+        action: 'CLOSE',
+        changedBy: changedBy || 'system',
+        diff: { old: { status: posting.status }, new: { status: PostingStatus.CLOSED } },
+        tenantId,
+      },
+      { aggregateId: id, tenantId, userId: changedBy || 'system' },
+    );
+
+
+    return updated;
+  }
+
+  /** Talenta multi-portal publish: publikasikan ke saluran channels (career, LinkedIn, JobStreet, jobboard, referral). */
+  async publishMultiPortal(
+    tenantId: string,
+    id: string,
+    channels: PostingChannel[],
+    changedBy?: string,
+  ) {
+    const posting = await this.findOne(tenantId, id);
+    if (posting.status !== PostingStatus.DRAFT) {
+      throw new BadRequestException('Only draft postings can be published');
+    }
+    if (posting.requisitionId) {
+      const requisition = await this.prisma.jobRequisition.findFirst({
+        where: { id: posting.requisitionId, tenantId },
+        select: { id: true, status: true },
+      });
+      if (!requisition) {
+        throw new NotFoundException('Linked job requisition not found');
+      }
+      if (requisition.status !== 'approved') {
+        throw new BadRequestException(
+          `Cannot publish: job requisition is '${requisition.status}', expected 'approved'`,
+        );
+      }
+    }
+    if (!channels || channels.length === 0) {
+      throw new BadRequestException('channels must contain at least one channel');
+    }
+
+    const updated = await this.prisma.jobPosting.update({
+      where: { id },
+      data: { status: PostingStatus.PUBLISHED, postedAt: new Date(), channels },
+    });
+
+    await this.eventBus.publishTyped(
+      DomainEventType.DATA_CHANGED,
+      {
+        module: 'recruitment',
+        entity: 'recruitment.jobPosting',
+        entityId: id,
+        action: 'MULTIPORTAL_PUBLISH',
+        changedBy: changedBy || 'system',
+        diff: {
+          old: { status: PostingStatus.DRAFT, channels: posting.channels },
+          new: { status: PostingStatus.PUBLISHED, channels },
+        },
+        tenantId,
+      },
+      { aggregateId: id, tenantId, userId: changedBy || 'system' },
+    );
+
+    return updated;
+  }
+
+  /** Talenta share token: generate unique invite/apply link for a published job. */
+  async generateShareToken(tenantId: string, id: string, changedBy?: string) {
+    const posting = await this.findOne(tenantId, id);
+    if (posting.status !== PostingStatus.PUBLISHED) {
+      throw new BadRequestException('Only published postings can share');
+    }
+    if (posting.shareToken) {
+      return { shareToken: posting.shareToken };
+    }
+
+    const token =
+      'share_' +
+      Math.random()
+        .toString(36)
+        .replace(/[^a-z0-9]+/g, '')
+        .substring(0, 16);
+    const updated = await this.prisma.jobPosting.update({
+      where: { id },
+      data: { shareToken: token },
+    });
+
+    await this.eventBus.publishTyped(
+      DomainEventType.DATA_CHANGED,
+      {
+        module: 'recruitment',
+        entity: 'recruitment.jobPosting',
+        entityId: id,
+        action: 'SHARE_TOKEN_GENERATED',
+        changedBy: changedBy || 'system',
+        diff: { old: { shareToken: null }, new: { shareToken: token } },
+        tenantId,
+      },
+      { aggregateId: id, tenantId, userId: changedBy || 'system' },
+    );
+
+    return {
+      shareToken: token,
+      postingUrl:
+        `${process.env.CAREER_PORTAL_BASE_URL || 'https://career.example.com'}/apply/${token}`,
+    };
   }
 }

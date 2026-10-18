@@ -8,6 +8,7 @@ import { CurrentUser, JwtUser } from '@common/decorators/current-user.decorator'
 import { TaxService } from '../services/tax.service';
 import { CreateTaxConfigDto, TaxCalculationDto } from '../dto/tax-config.dto';
 import { AnnualReconcileDto } from '../dto/annual-tax.dto';
+import { DailyTaxDto } from '../dto/daily-tax.dto';
 import { GrossUpDto } from '../dto/gross-up.dto';
 import { Response } from 'express';
 
@@ -48,6 +49,13 @@ export class TaxController {
   @ApiOperation({ summary: 'Calculate PPh 21 for an employee in a period' })
   calculate(@TenantId() tenantId: string, @Body() dto: TaxCalculationDto) {
     return this.taxService.calculate(tenantId, dto);
+  }
+
+  @Post('calculate-daily')
+  @Permissions('payroll:tax:read')
+  @ApiOperation({ summary: 'Hitung PPh 21 TER harian pegawai tidak tetap (PP 58/2023)' })
+  calculateDaily(@TenantId() tenantId: string, @Body() dto: DailyTaxDto) {
+    return this.taxService.calculateDaily(tenantId, dto);
   }
 
   @Post('gross-up')

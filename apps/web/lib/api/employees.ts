@@ -68,3 +68,37 @@ export async function fetchEmployeeEmployments(id: string): Promise<any[]> {
 export async function bulkImportEmployees(data: CreateEmployeeInput[]): Promise<Employee[]> {
   return api.post<Employee[]>('/employees/bulk-import', data);
 }
+
+export async function exportEmployees(params?: EmployeeListParams): Promise<Record<string, unknown>[]> {
+  return api.get<Record<string, unknown>[]>('/employees/export', {
+    params: params as Record<string, unknown>,
+  });
+}
+
+// ----- Profile change requests (sensitive fields: NPWP/BPJS — BR-02) -----
+
+export interface ProfileChangeRequest {
+  id: string;
+  employeeId: string;
+  fields: Record<string, string>;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  note?: string | null;
+  requestedAt: string;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
+  employee?: { id: string; fullName: string; employeeId: string };
+}
+
+export async function fetchProfileChangeRequests(status?: string): Promise<ProfileChangeRequest[]> {
+  return api.get<ProfileChangeRequest[]>('/ess/profile-change-requests', {
+    params: status ? { status } : undefined,
+  });
+}
+
+export async function approveProfileChangeRequest(id: string, note?: string): Promise<ProfileChangeRequest> {
+  return api.post<ProfileChangeRequest>(`/ess/profile-change-requests/${id}/approve`, note ? { note } : {});
+}
+
+export async function rejectProfileChangeRequest(id: string, note?: string): Promise<ProfileChangeRequest> {
+  return api.post<ProfileChangeRequest>(`/ess/profile-change-requests/${id}/reject`, note ? { note } : {});
+}

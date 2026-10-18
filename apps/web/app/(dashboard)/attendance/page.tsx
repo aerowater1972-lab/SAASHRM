@@ -150,6 +150,7 @@ export default function AttendancePage() {
           { href: '/attendance/overtime', label: 'Lembur' },
           { href: '/attendance/shifts', label: 'Shift' },
           { href: '/attendance/rosters', label: 'Roster' },
+          { href: '/attendance/qr-kiosk', label: 'QR Kiosk' },
         ].map((tab) => (
           <Link
             key={tab.href}

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '@common/prisma/prisma.service';
 import { DomainEventType } from '../events/event-registry';
+import { PushNotificationService } from './push-notification.service';
 
 export interface NotificationPayload {
   tenantId: string;
@@ -17,7 +18,10 @@ export interface NotificationPayload {
 export class NotificationService {
   private readonly logger = new Logger(NotificationService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly push: PushNotificationService,
+  ) {}
 
   async send(data: NotificationPayload): Promise<void> {
     const { tenantId, userId, employeeId, channel, templateKey, title, body, payload } = data;
@@ -51,6 +55,13 @@ export class NotificationService {
       }).catch(err => {
         this.logger.warn(`Failed to create ESS notification: ${err.message}`);
       });
+
+      // G2 parity: kirim push notification (best-effort) ke perangkat ESS
+      // karyawan — tanpa menggagalkan event bila push gagal.
+      await this.push.sendToEmployee(employeeId, title, body, {
+        templateKey,
+        ...payload,
+      });
     }
 
     this.logger.log(`Notification sent: [${templateKey}] ${title}`);
@@ -68,6 +79,21 @@ export class NotificationService {
         return {
           title: 'Expense Claim Approved',
           body: `Claim ${payload.claimId} approved for ${payload.amount} (${payload.category}).`,
+        };
+      case DomainEventType.EXPENSE_CLAIM_SUBMITTED:
+        return {
+          title: 'Expense Claim Submitted',
+          body: `Claim ${payload.claimId} submitted for ${payload.amount} (${payload.category}).`,
+        };
+      case DomainEventType.EXPENSE_CLAIM_REJECTED:
+        return {
+          title: 'Expense Claim Rejected',
+          body: `Claim ${payload.claimId} rejected. Reason: ${payload.reason}.`,
+        };
+      case DomainEventType.EXPENSE_CLAIM_PAID:
+        return {
+          title: 'Expense Claim Paid',
+          body: `Claim ${payload.claimId} paid for ${payload.amount} via ${payload.paymentChannel}.`,
         };
       case DomainEventType.LOAN_INSTALLMENT_DUE:
         return {

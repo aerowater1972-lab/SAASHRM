@@ -538,6 +538,17 @@ export interface ExpenseClaim {
   approvedAt?: string;
   paidAt?: string;
   notes?: string;
+  departmentId?: string;
+  entityId?: string;
+  paymentMethod?: string;
+  paymentReference?: string;
+  transferToBank?: string;
+  depositorName?: string;
+  transferDate?: string;
+  /** PAYROLL = ikut take-home pay; MANUAL = disbursement terpisah di luar payroll. */
+  paymentChannel?: 'PAYROLL' | 'MANUAL';
+  policyId?: string;
+  receipts?: { id: string; fileName: string; fileType: string; fileSize: number; fileUrl: string; uploadedBy?: string | null }[];
   employee?: Employee;
   items?: ExpenseItem[];
 }
@@ -550,6 +561,18 @@ export interface ExpenseItem {
   amount: number;
   receiptUrl?: string;
   date?: string;
+  createdAt?: string;
+}
+
+export interface ExpenseClaimHistory {
+  id: string;
+  claimId: string;
+  changeBy: string;
+  action: string;
+  oldStatus?: string;
+  newStatus?: string;
+  notes?: string;
+  createdAt: string;
 }
 
 export interface Loan {

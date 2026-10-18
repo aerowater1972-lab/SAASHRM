@@ -147,6 +147,20 @@ function loadModels(): Promise<void> {
   return loadModelsWithProgress();
 }
 
+/**
+ * Pastikan model wajah sudah termuat (untuk deteksi landmark kontinu di
+ * alur liveness challenge). Aman dipanggil berulang — promise di-cache.
+ */
+export async function ensureFaceModels(): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  try {
+    await loadModels();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export type ExtractResult =
   | { ok: true; embedding: number[] }
   | { ok: false; reason: 'ssr' | 'no-face' | 'model-error' };
@@ -194,5 +208,12 @@ export async function extractFaceEmbedding(
     return { ok: false, reason: 'no-face' };
   }
 
-  return { ok: true, embedding: Array.from(detection.descriptor) };
+  // L2-normalize the 128-d descriptor so enroll/verify stay self-consistent
+  // and the server-side strict embedding validation (norm ≈ 1) passes.
+  // Cosine similarity is scale-invariant, so matching behavior is unchanged.
+  const raw = Array.from(detection.descriptor);
+  const norm = Math.sqrt(raw.reduce((s, v) => s + v * v, 0));
+  const embedding = norm > 0 ? raw.map((v) => v / norm) : raw;
+
+  return { ok: true, embedding };
 }

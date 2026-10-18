@@ -15,6 +15,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { PaginationQueryDto } from '@common/dto/pagination-query.dto';
 import {
   IDPStatus,
   IDPActivityType,
@@ -154,7 +155,7 @@ export class IDPStatusDto {
   status!: IDPStatus;
 }
 
-export class IDPListQueryDto {
+export class IDPListQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()

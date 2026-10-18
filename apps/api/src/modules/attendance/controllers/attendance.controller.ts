@@ -6,28 +6,46 @@ import {
   Body,
   Param,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { Throttle } from '@nestjs/throttler';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { TenantId } from '@common/decorators/tenant.decorator';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Permissions } from '@common/decorators/permissions.decorator';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { PermissionGuard } from '@common/guards/permission.guard';
 import { AttendanceService } from '../services/attendance.service';
+import { QrTokenService } from '../services/qr-token.service';
+import { AuditService } from '@modules/admin/services/audit.service';
 import { ClockInDto } from '../dto/clock-in.dto';
 import { ClockOutDto } from '../dto/clock-out.dto';
 import { AttendanceFilterDto } from '../dto/attendance-filter.dto';
 import { AttendanceCorrectionDto } from '../dto/attendance-correction.dto';
 import { UpdateAntiSpoofSettingsDto } from '../dto/anti-spoof-settings.dto';
+import { CreateWorkLocationDto, UpdateWorkLocationDto } from '../dto/work-location.dto';
+
+/** Ambil IP klien asli (depan X-Forwarded-For bila ada proxy/load balancer). */
+export function extractClientIp(req: Request): string | undefined {
+  const xff = req.headers['x-forwarded-for'];
+  if (typeof xff === 'string' && xff.length > 0) {
+    return xff.split(',')[0].trim();
+  }
+  return req.ip ?? req.socket?.remoteAddress ?? undefined;
+}
 
 @ApiTags('Attendance')
 @ApiBearerAuth()
 @UseGuards(AuthGuard, PermissionGuard)
 @Controller('attendance')
 export class AttendanceController {
-  constructor(private readonly attendanceService: AttendanceService) {}
+  constructor(
+    private readonly attendanceService: AttendanceService,
+    private readonly qrTokenService: QrTokenService,
+    private readonly auditService: AuditService,
+  ) {}
 
   @Post('clock-in')
   @Permissions('ess:attendance:clock', 'attendance:create')
@@ -36,8 +54,11 @@ export class AttendanceController {
     @TenantId() tenantId: string,
     @CurrentUser('employeeId') employeeId: string,
     @Body() dto: ClockInDto,
+    @Req() req: Request,
   ) {
-    return this.attendanceService.clockIn(tenantId, employeeId, dto);
+    return this.attendanceService.clockIn(tenantId, employeeId, dto, {
+      clientIp: extractClientIp(req),
+    });
   }
 
   @Post('clock-out')
@@ -47,8 +68,48 @@ export class AttendanceController {
     @TenantId() tenantId: string,
     @CurrentUser('employeeId') employeeId: string,
     @Body() dto: ClockOutDto,
+    @Req() req: Request,
   ) {
-    return this.attendanceService.clockOut(tenantId, employeeId, dto);
+    return this.attendanceService.clockOut(tenantId, employeeId, dto, {
+      clientIp: extractClientIp(req),
+    });
+  }
+
+  @Get('qr-token')
+  @Permissions('ess:attendance:clock', 'attendance:read')
+  @ApiOperation({
+    summary:
+      'Issue rotating attendance QR token untuk kiosk/admin (token HMAC, rotasi otomatis, single-use per karyawan) + PNG data URL',
+  })
+  async issueQrToken(@TenantId() tenantId: string) {
+    const issued = this.qrTokenService.issue(tenantId);
+    const qrDataUrl = await this.qrTokenService.toDataUrl(issued.token);
+    return { ...issued, qrDataUrl };
+  }
+
+  @Get('work-locations')
+  @Permissions('attendance:read', 'ess:attendance:read')
+  @ApiOperation({ summary: 'List work locations (geofence + allowlist jaringan)' })
+  listWorkLocations(@TenantId() tenantId: string) {
+    return this.attendanceService.listWorkLocations(tenantId);
+  }
+
+  @Post('work-locations')
+  @Permissions('attendance:create')
+  @ApiOperation({ summary: 'Create work location (radius geofence + allowlist IP/SSID)' })
+  createWorkLocation(@TenantId() tenantId: string, @Body() dto: CreateWorkLocationDto) {
+    return this.attendanceService.createWorkLocation(tenantId, dto);
+  }
+
+  @Put('work-locations/:id')
+  @Permissions('attendance:create')
+  @ApiOperation({ summary: 'Update work location (termasuk allowlist IP/SSID)' })
+  updateWorkLocation(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Body() dto: UpdateWorkLocationDto,
+  ) {
+    return this.attendanceService.updateWorkLocation(tenantId, id, dto);
   }
 
   @Get('records')
@@ -171,5 +232,63 @@ export class AttendanceController {
     @CurrentUser('employeeId') approverId: string,
   ) {
     return this.attendanceService.approveCorrection(tenantId, id, approverId, false);
+  }
+
+  // =========================== PAYROLL INTEGRATION (GAP R1) ===========================
+
+  @Get('payroll-summary')
+  @Permissions('payroll:read')
+  @ApiOperation({
+    summary: 'Aggregated attendance + overtime summary untuk payroll period (GAP R1)',
+  })
+  @ApiQuery({ name: 'periodId', required: true, description: 'Payroll period ID' })
+  @ApiQuery({ name: 'employeeId', required: false, description: 'Filter per karyawan (opsional)' })
+  getPayrollSummary(
+    @TenantId() tenantId: string,
+    @Query('periodId') periodId: string,
+    @Query('employeeId') employeeId?: string,
+  ) {
+    return this.attendanceService.getPayrollSummary(tenantId, periodId, employeeId);
+  }
+
+  @Get('payroll-summary/aggregate')
+  @Permissions('payroll:read')
+  @ApiOperation({
+    summary: 'Mesoscale aggregation per karyawan/kelompok untuk template gaji (GAP R1)',
+  })
+  @ApiQuery({ name: 'periodId', required: true, description: 'Payroll period ID' })
+  @ApiQuery({ name: 'groupBy', required: false, description: 'employeeId | department' })
+  aggregatePayrollSummary(
+    @TenantId() tenantId: string,
+    @Query('periodId') periodId: string,
+    @Query('groupBy') groupBy: 'employeeId' | 'department' = 'employeeId',
+  ) {
+    return this.attendanceService.aggregatePayrollSummary(tenantId, periodId, groupBy);
+  }
+
+  @Get('audit-log')
+  @Permissions('attendance:read')
+  @ApiOperation({ summary: 'Audit log untuk peristiwa attendance (GAP R2)' })
+  @ApiQuery({ name: 'startDate', required: false })
+  @ApiQuery({ name: 'endDate', required: false })
+  @ApiQuery({ name: 'entity', required: false, description: 'Filter nama entity (mis. AttendanceRecord)' })
+  @ApiQuery({ name: 'page', required: false })
+  @ApiQuery({ name: 'limit', required: false })
+  getAttendanceAuditLog(
+    @TenantId() tenantId: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('entity') entity?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.auditService.findAll(tenantId, {
+      module: 'attendance',
+      entity,
+      startDate,
+      endDate,
+      page: page ? parseInt(page, 10) : undefined,
+      limit: limit ? parseInt(limit, 10) : undefined,
+    });
   }
 }

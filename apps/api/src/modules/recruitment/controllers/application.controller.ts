@@ -11,6 +11,7 @@ import { AuthGuard } from '@common/guards/auth.guard';
 import { PermissionGuard } from '@common/guards/permission.guard';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { TenantId } from '@common/decorators/tenant.decorator';
+import { CurrentUser, JwtUser } from '@common/decorators/current-user.decorator';
 import { Permissions } from '@common/decorators/permissions.decorator';
 import { ApplicationService } from '../services/application.service';
 import { OnboardingService } from '../services/onboarding.service';
@@ -18,7 +19,7 @@ import { ApplicationListQueryDto } from '../dto/application-list-query.dto';
 import { ApplicationStatusDto } from '../dto/application-status.dto';
 import { CreateInterviewDto } from '../dto/create-interview.dto';
 import { InterviewResultDto } from '../dto/interview-result.dto';
-import { CreateOfferDto } from '../dto/create-offer.dto';
+import { CreateOfferDto, SignOfferDto } from '../dto/create-offer.dto';
 import { ConvertEmployeeDto } from '../dto/convert-employee.dto';
 
 @ApiTags('Recruitment - Applications')
@@ -69,8 +70,9 @@ export class ApplicationController {
     @TenantId() tenantId: string,
     @Param('id') id: string,
     @Body() dto: ApplicationStatusDto,
+    @CurrentUser() user?: JwtUser,
   ) {
-    return this.applicationService.updateStatus(tenantId, id, dto);
+    return this.applicationService.updateStatus(tenantId, id, dto, user?.sub);
   }
 
   @Post('applications/:id/interviews')
@@ -123,22 +125,34 @@ export class ApplicationController {
   @Put('offers/:id/send')
   @Permissions('recruitment:offer:update')
   @ApiOperation({ summary: 'Send a draft offer' })
-  sendOffer(@TenantId() tenantId: string, @Param('id') id: string) {
-    return this.applicationService.updateOfferStatus(tenantId, id, 'send');
+  sendOffer(@TenantId() tenantId: string, @Param('id') id: string, @CurrentUser() user?: JwtUser) {
+    return this.applicationService.updateOfferStatus(tenantId, id, 'send', user?.sub);
   }
 
   @Put('offers/:id/accept')
   @Permissions('recruitment:offer:approve')
   @ApiOperation({ summary: 'Accept an offer' })
-  acceptOffer(@TenantId() tenantId: string, @Param('id') id: string) {
-    return this.applicationService.updateOfferStatus(tenantId, id, 'accept');
+  acceptOffer(@TenantId() tenantId: string, @Param('id') id: string, @CurrentUser() user?: JwtUser) {
+    return this.applicationService.updateOfferStatus(tenantId, id, 'accept', user?.sub);
   }
 
   @Put('offers/:id/reject')
   @Permissions('recruitment:offer:update')
   @ApiOperation({ summary: 'Reject an offer' })
-  rejectOffer(@TenantId() tenantId: string, @Param('id') id: string) {
-    return this.applicationService.updateOfferStatus(tenantId, id, 'reject');
+  rejectOffer(@TenantId() tenantId: string, @Param('id') id: string, @CurrentUser() user?: JwtUser) {
+    return this.applicationService.updateOfferStatus(tenantId, id, 'reject', user?.sub);
+  }
+
+  @Put('offers/:id/sign')
+  @Permissions('recruitment:offer:update')
+  @ApiOperation({ summary: 'Sign an accepted offer (e-signature)' })
+  signOffer(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Body() dto: SignOfferDto,
+    @CurrentUser() user?: JwtUser,
+  ) {
+    return this.applicationService.signOffer(tenantId, id, dto, user?.sub);
   }
 
   @Post('applications/:id/convert')

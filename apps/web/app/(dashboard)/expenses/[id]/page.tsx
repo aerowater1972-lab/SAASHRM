@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { hasPermission } from '@/lib/api';
-import { useExpenseClaim, useApproveExpenseClaim, useRejectExpenseClaim } from '@/lib/hooks/expense';
+import { useExpenseClaim, useApproveExpenseClaim, useRejectExpenseClaim, useExpenseClaimPayment, useExpenseClaimReceipts } from '@/lib/hooks/expense';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -33,6 +33,8 @@ export default function ExpenseDetailPage() {
   const router = useRouter();
   const id = String(params.id);
   const { data: claim, isLoading, error, refetch } = useExpenseClaim(id);
+  const payment = useExpenseClaimPayment(id);
+  const receipts = useExpenseClaimReceipts(id);
   const approveClaim = useApproveExpenseClaim();
   const rejectClaim = useRejectExpenseClaim();
   const [actioning, setActioning] = useState(false);
@@ -61,7 +63,7 @@ export default function ExpenseDetailPage() {
     if (!notes.trim()) { setActionError('Alasan wajib diisi untuk menolak'); return; }
     setActioning(true); setActionError('');
     try {
-      await rejectClaim.mutateAsync(id);
+      await rejectClaim.mutateAsync({ id, reason: notes.trim() });
       setNotes('');
       refetch();
     } catch (e: any) { setActionError(e.message); }
@@ -101,6 +103,37 @@ export default function ExpenseDetailPage() {
             {claim.paidAt && <div className="flex justify-between"><span className="text-muted-foreground">Dibayar</span><span>{new Date(claim.paidAt).toLocaleDateString('id-ID')}</span></div>}
           </CardContent>
         </Card>
+
+        {payment.data && (
+          <Card>
+            <CardHeader className="pb-3"><CardTitle className="text-sm">Pembayaran</CardTitle></CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              <div className="flex justify-between"><span className="text-muted-foreground">Metode</span><span>{payment.data.paymentMethod || '—'}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Referensi</span><span>{payment.data.paymentReference || '—'}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Bank tujuan</span><span>{payment.data.transferToBank || '—'}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Nama penerima</span><span>{payment.data.depositorName || '—'}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Tanggal</span><span>{payment.data.transferDate ? new Date(payment.data.transferDate).toLocaleDateString('id-ID') : '—'}</span></div>
+            </CardContent>
+          </Card>
+        )}
+
+        {receipts.data && receipts.data.length > 0 && (
+          <Card>
+            <CardHeader className="pb-3"><CardTitle className="text-sm">Bukti (receipt)</CardTitle></CardHeader>
+            <CardContent className="space-y-2">
+              {receipts.data.map((r: any) => (
+                <div key={r.id} className="flex items-center gap-3 border rounded-md p-2">
+                  <img src={r.fileUrl} alt={r.fileName} className="h-12 w-12 object-cover rounded" />
+                  <div className="flex-1 min-w-0">
+                    <p className="truncate text-sm font-medium">{r.fileName}</p>
+                    <p className="text-xs text-muted-foreground">{r.fileType} · {r.fileSize} bytes · oleh {r.uploadedBy || '—'}</p>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        )}
+
       </div>
 
       <Card>

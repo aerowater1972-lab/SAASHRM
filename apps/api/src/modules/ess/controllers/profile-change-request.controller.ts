@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Param, Body, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Param, Body, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { PermissionGuard } from '@common/guards/permission.guard';
@@ -21,8 +21,8 @@ export class ProfileChangeRequestController {
   @Get()
   @Permissions('employee:update')
   @ApiOperation({ summary: 'List sensitive profile change requests (BR-02)' })
-  list(@TenantId() tenantId: string, @Body() body?: { status?: string }) {
-    return this.profileService.listChangeRequests(tenantId, body?.status);
+  list(@TenantId() tenantId: string, @Query('status') status?: string) {
+    return this.profileService.listChangeRequests(tenantId, status);
   }
 
   @Post(':id/approve')

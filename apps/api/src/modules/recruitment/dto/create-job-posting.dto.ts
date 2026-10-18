@@ -1,11 +1,18 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsOptional, IsNumber, Min, IsEnum, IsDateString } from 'class-validator';
+import { IsString, IsOptional, IsNumber, Min, IsEnum, IsDateString, IsArray } from 'class-validator';
 import { Type } from 'class-transformer';
 export enum PostingEmploymentType {
   FULL_TIME = 'FULL_TIME',
   PART_TIME = 'PART_TIME',
   CONTRACT = 'CONTRACT',
   INTERNSHIP = 'INTERNSHIP',
+}
+export enum PostingChannel {
+  CAREER_PAGE = 'CAREER_PAGE',
+  LINKEDIN = 'LINKEDIN',
+  JOBSTREET = 'JOBSTREET',
+  JOBBOARD = 'JOBBOARD',
+  REFERRAL = 'REFERRAL',
 }
 export class CreateJobPostingDto {
   @ApiProperty()
@@ -45,10 +52,19 @@ export class CreateJobPostingDto {
   @IsOptional()
   @IsString()
   location?: string;
+  @ApiPropertyOptional({ description: 'Batas waktu penerimaan lamaran (closing date)' })
+  @IsOptional()
+  @IsDateString()
+  closingDate?: string;
   @ApiPropertyOptional({ description: 'Requisition this posting is published under (must be approved)' })
   @IsOptional()
   @IsString()
   requisitionId?: string;
+  @ApiPropertyOptional({ enum: PostingChannel, isArray: true, description: 'Portal publikasi (Talenta: multi-portal job posting)' })
+  @IsOptional()
+  @IsArray()
+  @IsEnum(PostingChannel, { each: true })
+  channels?: PostingChannel[];
   @ApiPropertyOptional()
   @IsOptional()
   @Type(() => Number)

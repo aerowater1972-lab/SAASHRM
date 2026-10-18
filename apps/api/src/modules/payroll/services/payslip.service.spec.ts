@@ -245,3 +245,130 @@ describe('PayslipService - sendEmail', () => {
     expect(mockPrisma.payslip.update).not.toHaveBeenCalled();
   });
 });
+
+describe('PayslipService - password-protected PDF + mass distribution', () => {
+  let service: PayslipService;
+
+  const mockPrisma = {
+    payslip: {
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+      update: jest.fn(),
+    },
+    payrollItem: { findMany: jest.fn() },
+  };
+
+  const mockMail = { sendMail: jest.fn() };
+
+  const hrViewer = { employeeId: 'hr-1', permissions: ['payroll:payslip:read', 'payroll:run:read', 'payroll:run:approve'] };
+  const empViewer = { employeeId: 'emp-1', permissions: ['payroll:payslip:read'] };
+
+  const slip = (over: any = {}) => ({
+    id: 'p-1',
+    tenantId: 't1',
+    employeeId: 'E001',
+    grossPay: 8000000,
+    totalDeductions: 1000000,
+    netPay: 7000000,
+    employee: { fullName: 'Budi', employeeId: 'E001', email: 'budi@example.id', employments: [] },
+    run: { name: 'PR-1', period: { name: 'Jan 2026' } },
+    items: [],
+    ...over,
+  });
+
+  beforeEach(async () => {
+    const module = await Test.createTestingModule({
+      providers: [
+        PayslipService,
+        { provide: PrismaService, useValue: mockPrisma },
+        { provide: MailService, useValue: mockMail },
+      ],
+    }).compile();
+    service = module.get<PayslipService>(PayslipService);
+  });
+
+  afterEach(() => jest.clearAllMocks());
+
+  it('generatePdfWithPassword returns encrypted PDF with iv/salt', async () => {
+    jest.spyOn(service as any, 'generatePdf').mockResolvedValue({
+      payslipId: 'p-1',
+      filename: 'payslip-E001-Jan-2026.pdf',
+      contentType: 'application/pdf',
+      data: Buffer.from('fake-pdf').toString('base64'),
+    } as any);
+    mockPrisma.payslip.findUnique.mockResolvedValue(slip());
+
+    const res: any = await service.generatePdfWithPassword('t1', 'p-1', hrViewer, 'rahasia123');
+    expect(res.encrypted).toBe(true);
+    expect(res.data).toBeDefined();
+    expect(res.iv).toBeDefined();
+    expect(res.salt).toBeDefined();
+    expect(res.filename).toContain('E001');
+  });
+
+  it('generatePdfWithPassword defaults password to employeeId (NIK)', async () => {
+    jest.spyOn(service as any, 'generatePdf').mockResolvedValue({
+      payslipId: 'p-1',
+      filename: 'payslip-E001-Jan-2026.pdf',
+      contentType: 'application/pdf',
+      data: Buffer.from('fake-pdf').toString('base64'),
+    } as any);
+    mockPrisma.payslip.findUnique.mockResolvedValue(slip());
+
+    const res: any = await service.generatePdfWithPassword('t1', 'p-1', hrViewer);
+    expect(res.encrypted).toBe(true);
+    expect(res.data).toBeDefined();
+  });
+
+  it('bulkSend requires FULL permission (payroll:run:approve)', async () => {
+    await expect(service.bulkSend('t1', empViewer, {})).rejects.toThrow(ForbiddenException);
+  });
+
+  it('bulkSend sends to all matching payslips and stamps emailedAt', async () => {
+    mockPrisma.payslip.findMany.mockResolvedValue([slip(), slip({ id: 'p-2', employeeId: 'E002', employee: { fullName: 'Siti', employeeId: 'E002', email: 'siti@example.id', employments: [] } })]);
+    mockMail.sendMail.mockResolvedValue({ success: true, provider: 'LOG', messageId: 'm1', to: 'budi@example.id' });
+    mockPrisma.payslip.update.mockImplementation((args: any) => Promise.resolve({ id: args.where.id, ...args.data }));
+    jest.spyOn(service as any, 'generatePdf').mockResolvedValue({
+      payslipId: 'p-1',
+      filename: 'payslip-E001-Jan-2026.pdf',
+      contentType: 'application/pdf',
+      data: Buffer.from('fake-pdf').toString('base64'),
+    } as any);
+    mockPrisma.payslip.findUnique.mockResolvedValue(slip());
+
+    const res: any = await service.bulkSend('t1', hrViewer, {});
+    expect(res.total).toBe(2);
+    expect(res.sent).toBe(2);
+    expect(res.failed).toBe(0);
+    expect(mockMail.sendMail).toHaveBeenCalledTimes(2);
+    expect(mockPrisma.payslip.update).toHaveBeenCalledTimes(2);
+  });
+
+  it('bulkSend skips employees without email', async () => {
+    mockPrisma.payslip.findMany.mockResolvedValue([
+      slip({ employee: { fullName: 'Anon', employeeId: 'E003', email: undefined, employments: [] } }),
+    ]);
+    jest.spyOn(service as any, 'generatePdf').mockResolvedValue({
+      payslipId: 'p-1',
+      filename: 'payslip-E003-Jan-2026.pdf',
+      contentType: 'application/pdf',
+      data: Buffer.from('fake-pdf').toString('base64'),
+    } as any);
+    mockPrisma.payslip.findUnique.mockResolvedValue(slip());
+
+    const res: any = await service.bulkSend('t1', hrViewer, {});
+    expect(res.total).toBe(1);
+    expect(res.sent).toBe(0);
+    expect(res.skipped).toBe(1);
+    expect(res.details[0].status).toBe('skipped');
+    expect(mockMail.sendMail).not.toHaveBeenCalled();
+  });
+
+  it('bulkSend filters by runId when provided', async () => {
+    mockPrisma.payslip.findMany.mockResolvedValue([]);
+    await service.bulkSend('t1', hrViewer, { runId: 'run-1' });
+    expect(mockPrisma.payslip.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ runId: 'run-1' }) }),
+    );
+  });
+});

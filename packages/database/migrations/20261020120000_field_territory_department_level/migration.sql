@@ -9,7 +9,7 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conname = 'FieldTerritory_employeeId_key'
-      AND conrelid = 'FieldTerritory'::regclass
+      AND conrelid = '"FieldTerritory"'::regclass
   ) THEN
     ALTER TABLE "FieldTerritory" DROP CONSTRAINT "FieldTerritory_employeeId_key";
   END IF;

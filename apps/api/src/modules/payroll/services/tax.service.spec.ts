@@ -62,13 +62,16 @@ describe('TaxService - ptkpCategory (GapFix v1.3)', () => {
     const result = await service.calculate('t1', {
       employeeId: 'emp-1',
       grossIncome: 8000000,
-      bpjsDeduction: 0,
-      otherDeductions: 0,
+      bpjsDeduction: 200000,
+      otherDeductions: 50000,
     } as any);
 
     expect(result.terCategory).toBe('B');
     expect(result.ptkp).toBe(63000000);
-    expect(result.monthlyPph21).toBe(0);
+    // P0-2: TER dikenakan atas BRUTO (pita B 7,3jt s.d. 9,2jt = 1%),
+    // bukan neto — BPJS/potongan lain tidak mengubah dasar TER.
+    expect(result.terRate).toBe(1);
+    expect(result.monthlyPph21).toBe(80000);
   });
 
   it('calculate() fallback ke maritalStatus bila kolom kosong (kompatibilitas)', async () => {
@@ -86,7 +89,8 @@ describe('TaxService - ptkpCategory (GapFix v1.3)', () => {
       otherDeductions: 0,
     } as any);
 
-    expect(result.terCategory).toBe('B');
+    // K/0 (MARRIED + 0 tanggungan) -> kategori A, PTKP 58,5jt (PMK 168/2023).
+    expect(result.terCategory).toBe('A');
     expect(result.ptkp).toBe(58500000);
   });
 
@@ -118,14 +122,19 @@ describe('TaxService - ptkpCategory (GapFix v1.3)', () => {
       }),
     );
     expect(result.method).toBe('PROGRESSIVE');
+    // P1: biaya jabatan 5% (400rb/bln, < batas 500rb) ikut diperhitungkan —
+    // PKP = 96jt - 4,8jt - 54jt = 37,2jt -> pajak 1,86jt/thn = 155rb/bln.
+    expect(result.biayaJabatanMonthly).toBe(400000);
+    expect(result.monthlyPph21).toBe(155000);
   });
 
   describe('calculateGrossUp (tunjangan pajak)', () => {
     const empTK0 = { id: 'emp-1', fullName: 'A', maritalStatus: 'SINGLE', ptkpCategory: 'TK/0' };
-    it('neto 8jt/bln TK/0 -> bruto 8.184.211/bln', async () => {
+    it('neto 8jt/bln TK/0 -> bruto 8.162.730/bln (biaya jabatan 5% diperhitungkan)', async () => {
       mockEmployeeService.findById.mockResolvedValue(empTK0);
       const r = await service.calculateGrossUp('t1', { employeeId: 'emp-1', netMonthlyTarget: 8000000 });
-      expect(r.grossMonthly).toBe(8184211);
+      expect(r.grossMonthly).toBe(8162730);
+      expect(r.biayaJabatanAnnual).toBe(4897637.8);
       expect(r.ptkp).toBe(54000000);
       // verifikasi balik: bruto - pajak = target (toleransi pembulatan 12 bln)
       expect(Math.abs(r.checkNetAnnual - 96000000)).toBeLessThanOrEqual(12);

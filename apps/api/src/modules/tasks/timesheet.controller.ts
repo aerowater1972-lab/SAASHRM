@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+﻿import { Body, Controller, Delete, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { PermissionGuard } from '@common/guards/permission.guard';
@@ -56,8 +56,8 @@ export class TimesheetController {
   @Post('entries/:id/reject')
   @Permissions('tasks:manage')
   @ApiOperation({ summary: 'Reject entri timesheet (manajer/HR)' })
-  reject(@Req() req: any, @Param('id') id: string) {
-    return this.timesheet.reviewEntry(req.user.tenantId, id, false, req.user.sub);
+  reject(@Req() req: any, @Param('id') id: string, @Body() body: { rejectReason?: string }) {
+    return this.timesheet.reviewEntry(req.user.tenantId, id, false, req.user.sub, body.rejectReason);
   }
 
   // ========================== ADMIN / HR ==========================

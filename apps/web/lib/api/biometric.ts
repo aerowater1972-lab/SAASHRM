@@ -2,10 +2,13 @@ import { api } from '@/lib/api';
 
 export type BiometricType = 'FINGERPRINT' | 'FACE';
 
+export type LivenessAction = 'BLINK' | 'TURN_HEAD';
+
 export async function enrollBiometric(data: {
   type: BiometricType;
   reference: string;
   deviceId?: string;
+  livenessToken?: string;
 }): Promise<Record<string, unknown>> {
   return api.post<Record<string, unknown>>('/attendance/biometric/enroll', data);
 }
@@ -27,6 +30,7 @@ export async function enrollBiometricForEmployee(data: {
   type: BiometricType;
   reference: string;
   deviceId?: string;
+  livenessToken?: string;
 }): Promise<BiometricCredential> {
   return api.post<BiometricCredential>('/attendance/biometric/admin/enroll', data);
 }
@@ -48,7 +52,10 @@ export async function deleteBiometricCredential(id: string): Promise<{ id: strin
   return api.delete<{ id: string; deleted: boolean }>(`/attendance/biometric/admin/credential/${id}`);
 }
 
-export async function verifyFace(data: { embedding: number[] }): Promise<{ matched: boolean; score: number }> {
+export async function verifyFace(data: {
+  embedding: number[];
+  livenessToken?: string;
+}): Promise<{ matched: boolean; score: number }> {
   return api.post<{ matched: boolean; score: number }>('/attendance/biometric/verify', data);
 }
 
@@ -56,18 +63,23 @@ export type AntiSpoofThresholds = {
   maxGpsAccuracy: number;
   maxClockSkewMs: number;
   maxTravelSpeedKmh: number;
+  faceMatchThreshold: number;
+  minLivenessScore: number;
 };
 
 export type AntiSpoofSettings = {
-  effective: AntiSpoofThresholds;
-  overrides: Partial<AntiSpoofThresholds>;
-  defaults: AntiSpoofThresholds;
+  effective: AntiSpoofThresholds & { hardBlock: boolean };
+  overrides: Partial<AntiSpoofThresholds> & { hardBlock?: boolean };
+  defaults: AntiSpoofThresholds & { hardBlock: boolean };
 };
 
 export type AntiSpoofUpdate = {
   maxGpsAccuracy?: number | null;
   maxClockSkewMs?: number | null;
   maxTravelSpeedKmh?: number | null;
+  faceMatchThreshold?: number | null;
+  minLivenessScore?: number | null;
+  hardBlock?: boolean | null;
 };
 
 export async function getAntiSpoofSettings(): Promise<AntiSpoofSettings> {
@@ -78,4 +90,60 @@ export async function updateAntiSpoofSettings(
   data: AntiSpoofUpdate,
 ): Promise<AntiSpoofSettings> {
   return api.put<AntiSpoofSettings>('/attendance/anti-spoof/settings', data);
+}
+
+// ——— Liveness challenge (anti photo-spoof, wajib saat enroll FACE) ———
+
+export async function createLivenessChallenge(): Promise<{
+  challengeId: string;
+  actions: LivenessAction[];
+  expiresAt: string;
+}> {
+  return api.post('/attendance/biometric/liveness/challenge');
+}
+
+export async function verifyLiveness(data: {
+  challengeId: string;
+  events: Array<{ action: LivenessAction; at: number }>;
+}): Promise<{ token: string; expiresAt: string; actions: string[] }> {
+  return api.post('/attendance/biometric/liveness/verify', data);
+}
+
+// ——— Server-side face pipeline (P0 batch 2) ———
+// Liveness & embedding dinilai/dihitung SERVER via provider. Klien hanya
+// mengunggah rangkaian frame; token server-verified yang diterbitkan dipakai
+// untuk enroll/verify/clock (menutup enroll tanpa liveness + embedding palsu).
+
+export type FacePurpose = 'ENROLL' | 'VERIFY' | 'CLOCK_IN' | 'CLOCK_OUT';
+
+export async function getFacePipelineStatus(): Promise<{
+  enabled: boolean;
+  provider: string;
+}> {
+  return api.get('/attendance/biometric/face/pipeline/status');
+}
+
+export async function startFaceSession(purpose: FacePurpose): Promise<{
+  sessionId: string;
+  minFrames: number;
+  maxFrames: number;
+  provider: string;
+  expiresAt: string;
+}> {
+  return api.post('/attendance/biometric/face/session/start', { purpose });
+}
+
+export async function completeFaceSession(data: {
+  sessionId: string;
+  frames: Array<{ data: string; at?: number }>;
+}): Promise<{
+  sessionId: string;
+  live: boolean;
+  score: number;
+  livenessToken?: string;
+  expiresAt?: string;
+  serverEmbedding?: boolean;
+  reason?: string;
+}> {
+  return api.post('/attendance/biometric/face/session/complete', data);
 }

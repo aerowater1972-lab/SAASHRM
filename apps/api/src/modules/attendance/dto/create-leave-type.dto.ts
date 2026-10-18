@@ -64,6 +64,23 @@ export class CreateLeaveTypeDto {
   @IsOptional()
   @IsBoolean()
   isUnionActivity?: boolean;
+  @ApiPropertyOptional({ description: 'P1(d): aktifkan approval berjenjang (Manager -> Director -> ...) untuk jenis ini.' })
+  @IsOptional()
+  @IsBoolean()
+  multiLevelApproval?: boolean;
+  @ApiPropertyOptional({ description: 'P1(e): kuota tahunan (hari) per jenis. Null = non-akrual.' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  annualEntitlementDays?: number;
+  @ApiPropertyOptional({ description: 'P1(e): prorata kuota by masa kerja (< 12 bulan -> proporsional).' })
+  @IsOptional()
+  @IsBoolean()
+  entitlementProrata?: boolean;
+  @ApiPropertyOptional({ description: 'P1(e): kebijakan pembulatan kuota: DOWN | UP | NEAREST (default DOWN).' })
+  @IsOptional()
+  @IsString()
+  entitlementRounding?: string;
   @ApiPropertyOptional({ description: 'Nonaktifkan jenis cuti tanpa menghapus (list hanya menampilkan yang aktif)' })
   @IsOptional()
   @IsBoolean()

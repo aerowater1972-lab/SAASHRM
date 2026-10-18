@@ -1,13 +1,19 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException, Optional } from '@nestjs/common';
 import { PrismaService } from '@common/prisma/prisma.service';
+import { EventBusService } from '@modules/shared/events/event-bus.service';
+import { DomainEventType } from '@modules/shared/events/event-registry';
 import { paginate, Paginated } from '@common/prisma/pagination.util';
 import { CreateCandidateDto } from '../dto/create-candidate.dto';
 import { CandidateListQueryDto } from '../dto/candidate-list-query.dto';
+import { ParseCvDto } from '../dto/assessment.dto';
 import { Prisma, CandidateStatus, Candidate } from '@prisma/client';
 
 @Injectable()
 export class CandidateService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly eventBus?: EventBusService,
+  ) {}
 
   async create(tenantId: string, dto: CreateCandidateDto) {
     const existing = await this.prisma.candidate.findFirst({
@@ -231,5 +237,238 @@ export class CandidateService {
     }
 
     return expired.length;
+  }
+
+  /** Export candidates to CSV (BR-04: candidate data export). */
+  async exportCsv(
+    tenantId: string,
+    filters: CandidateListQueryDto,
+  ): Promise<string> {
+    const where: Prisma.CandidateWhereInput = { tenantId, deletedAt: null };
+
+    if (filters.status) {
+      where.status = filters.status;
+    }
+    if (filters.source) {
+      where.source = filters.source;
+    }
+
+    const term = filters.q ?? filters.search;
+    if (term) {
+      const s = term;
+      where.OR = [
+        { firstName: { contains: s, mode: 'insensitive' } },
+        { lastName: { contains: s, mode: 'insensitive' } },
+        { email: { contains: s, mode: 'insensitive' } },
+        { currentCompany: { contains: s, mode: 'insensitive' } },
+        { currentPosition: { contains: s, mode: 'insensitive' } },
+      ];
+    }
+
+    const candidates = await this.prisma.candidate.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        phone: true,
+        source: true,
+        currentCompany: true,
+        currentPosition: true,
+        status: true,
+        talentPool: true,
+        aiScore: true,
+        createdAt: true,
+      },
+    });
+
+    const headers = [
+      'id',
+      'first_name',
+      'last_name',
+      'email',
+      'phone',
+      'source',
+      'current_company',
+      'current_position',
+      'status',
+      'talent_pool',
+      'ai_score',
+      'created_at',
+    ];
+
+    const escapeCsv = (val: unknown): string => {
+      if (val === null || val === undefined) return '';
+      const s = String(val);
+      if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+        return `"${s.replace(/"/g, '""')}"`;
+      }
+      return s;
+    };
+
+    const lines = [headers.join(',')];
+    for (const c of candidates) {
+      lines.push([
+        escapeCsv(c.id),
+        escapeCsv(c.firstName),
+        escapeCsv(c.lastName),
+        escapeCsv(c.email),
+        escapeCsv(c.phone),
+        escapeCsv(c.source),
+        escapeCsv(c.currentCompany),
+        escapeCsv(c.currentPosition),
+        escapeCsv(c.status),
+        escapeCsv(c.talentPool),
+        escapeCsv(c.aiScore),
+        escapeCsv(c.createdAt),
+      ].join(','));
+    }
+
+    return lines.join('\n');
+  }
+
+  /**
+   * Set / refresh AI screening score and reason for a candidate.
+   * Publishes a DATA_CHANGED audit event.
+   */
+  async updateAiScore(
+    tenantId: string,
+    candidateId: string,
+    score: number,
+    reason?: string,
+    changedBy?: string,
+  ) {
+    if (score < 0 || score > 100) {
+      throw new BadRequestException('aiScore must be between 0 and 100');
+    }
+
+    await this.findOne(tenantId, candidateId);
+
+    const updated = await this.prisma.candidate.update({
+      where: { id: candidateId },
+      data: { aiScore: score, aiScoreReason: reason ?? null },
+    });
+
+    await this.eventBus?.publishTyped(
+      DomainEventType.DATA_CHANGED,
+      {
+        module: 'recruitment',
+        entity: 'recruitment.candidate',
+        entityId: candidateId,
+        action: 'AI_SCORE_UPDATED',
+        changedBy: changedBy || 'system',
+        diff: { old: { aiScore: null }, new: { aiScore: score, aiScoreReason: reason } },
+        tenantId,
+      },
+      { aggregateId: candidateId, tenantId, userId: changedBy || 'system' },
+    );
+
+    return updated;
+  }
+
+  /** Toggle talentPool flag on a candidate (add/remove from talent pool). */
+  async toggleTalentPool(
+    tenantId: string,
+    candidateId: string,
+    changedBy?: string,
+  ) {
+    const candidate = await this.findOne(tenantId, candidateId);
+    const next = !(candidate as any).talentPool;
+
+    const updated = await this.prisma.candidate.update({
+      where: { id: candidateId },
+      data: { talentPool: next },
+    });
+
+    await this.eventBus?.publishTyped(
+      DomainEventType.DATA_CHANGED,
+      {
+        module: 'recruitment',
+        entity: 'recruitment.candidate',
+        entityId: candidateId,
+        action: next ? 'TALENT_POOL_ADDED' : 'TALENT_POOL_REMOVED',
+        changedBy: changedBy || 'system',
+        diff: {
+          old: { talentPool: (candidate as any).talentPool },
+          new: { talentPool: next },
+        },
+        tenantId,
+      },
+      { aggregateId: candidateId, tenantId, userId: changedBy || 'system' },
+    );
+
+    return updated;
+  }
+
+  /**
+   * Store raw parsed CV text and mark parse timestamp.
+   * The client is expected to send already-parsed text; this service persists it.
+   */
+  async parseCv(
+    tenantId: string,
+    candidateId: string,
+    dto: ParseCvDto,
+    changedBy?: string,
+  ) {
+    await this.findOne(tenantId, candidateId);
+
+    const updated = await this.prisma.candidate.update({
+      where: { id: candidateId },
+      data: {
+        cvRawText: dto.cvText,
+        cvParsedAt: new Date(),
+      },
+    });
+
+    await this.eventBus?.publishTyped(
+      DomainEventType.DATA_CHANGED,
+      {
+        module: 'recruitment',
+        entity: 'recruitment.candidate',
+        entityId: candidateId,
+        action: 'CV_PARSED',
+        changedBy: changedBy || 'system',
+        diff: { old: { cvParsedAt: null }, new: { cvParsedAt: updated.cvParsedAt } },
+        tenantId,
+      },
+      { aggregateId: candidateId, tenantId, userId: changedBy || 'system' },
+    );
+
+    return updated;
+  }
+
+  /** Bulk create candidates from parsed rows (partial-success per row). */
+  async bulkCreate(tenantId: string, rows: Array<{ firstName: string; lastName: string; email: string; phone?: string; source?: string; currentCompany?: string; currentPosition?: string; notes?: string }>) {
+    const results: { success: boolean; email?: string; error?: string }[] = [];
+    for (const row of rows) {
+      try {
+        const existing = await this.prisma.candidate.findFirst({
+          where: { tenantId, email: row.email },
+        });
+        if (existing && existing.deletedAt === null) {
+          results.push({ success: false, email: row.email, error: 'already exists' });
+          continue;
+        }
+        await this.prisma.candidate.create({
+          data: {
+            tenantId,
+            firstName: row.firstName,
+            lastName: row.lastName,
+            email: row.email,
+            phone: row.phone ?? null,
+            source: row.source ?? null,
+            currentCompany: row.currentCompany ?? null,
+            currentPosition: row.currentPosition ?? null,
+            notes: row.notes ?? null,
+          },
+        });
+        results.push({ success: true, email: row.email });
+      } catch (err: any) {
+        results.push({ success: false, email: row.email, error: err.message });
+      }
+    }
+    return { total: rows.length, success: results.filter(r => r.success).length, failed: results.filter(r => !r.success).length, results };
   }
 }

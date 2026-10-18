@@ -233,52 +233,64 @@ export interface RosterEntry {
   notes?: string;
 }
 
-// Leave types
+// Leave types (diselaraskan dengan response API: packages/database/schema.prisma)
 export interface LeaveType {
   id: string;
   tenantId: string;
   name: string;
   code: string;
   description?: string;
-  color: string;
-  requiresApproval: boolean;
-  requiresAttachment: boolean;
-  maxDaysPerYear?: number;
-  carryForward: boolean;
-  maxCarryForwardDays?: number;
+  color?: string; // tidak ada di schema API — opsional, UI pakai fallback
   isPaid: boolean;
-  genderRestriction?: 'MALE' | 'FEMALE' | 'ALL';
-  minTenureMonths?: number;
+  allowNegativeBalance?: boolean;
+  maxNegativeDays?: number | null;
+  maxConsecutiveDays?: number | null;
+  requiresDocument: boolean;
+  carryForwardLimit?: number | null;
+  carryForwardExpiry?: string | null;
+  genderRestriction?: 'MALE' | 'FEMALE';
+  minServiceMonths?: number | null;
+  isBalanceDeducting?: boolean;
+  sameDayApproval?: boolean;
+  isUnionActivity?: boolean;
+  isActive: boolean;
 }
 
+// Response GET /attendance/balances — per-item berisi { leaveType, available, ... }
 export interface LeaveBalance {
-  id: string;
-  employeeId: string;
-  leaveTypeId: string;
-  leaveType?: LeaveType;
-  year: number;
-  totalDays: number;
-  usedDays: number;
-  carriedForwardDays: number;
-  availableDays: number;
+  leaveType: LeaveType;
+  totalEntitled: number | string;
+  totalUsed: number | string;
+  totalPending: number | string;
+  carryForward: number | string;
+  debtCarry?: number | string;
+  debt?: number | string;
+  allowNegativeBalance?: boolean;
+  maxNegativeDays?: number | string | null;
+  available: number | string;
 }
 
 export interface LeaveRequest {
   id: string;
+  tenantId?: string;
   employeeId: string;
   employee?: Employee;
   leaveTypeId: string;
   leaveType?: LeaveType;
   startDate: string;
   endDate: string;
-  totalDays: number;
+  totalDays: number | string;
   reason: string;
-  attachment?: string;
+  documentUrl?: string | null;
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
-  approverId?: string;
-  approver?: Employee;
-  approvedAt?: string;
-  rejectionReason?: string;
+  approvedBy?: string | null;
+  approvedAt?: string | null;
+  rejectedReason?: string | null;
+  isUrgent?: boolean;
+  escalated?: boolean;
+  eventRef?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 // Overtime types
@@ -605,6 +617,49 @@ export interface BiometricEnrollment {
   deviceInfo?: string;
 }
 
+// Expense Claim types
+export interface ExpenseItem {
+  id: string;
+  claimId: string;
+  category: string;
+  description?: string | null;
+  amount: number;
+  date?: string | null;
+  receiptUrl?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ExpenseClaim {
+  id: string;
+  tenantId: string;
+  employeeId: string;
+  employee?: Employee;
+  title: string;
+  description?: string | null;
+  totalAmount: number;
+  status: 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'PAID' | 'CANCELLED';
+  submittedAt?: string | null;
+  approvedBy?: string | null;
+  approvedAt?: string | null;
+  paidAt?: string | null;
+  paymentMethod?: string | null;
+  paymentReference?: string | null;
+  transferToBank?: string | null;
+  depositorName?: string | null;
+  transferDate?: string | null;
+  paymentChannel?: string | null;
+  policyId?: string | null;
+  departmentId?: string | null;
+  entityId?: string | null;
+  notes?: string | null;
+  items?: ExpenseItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ExpenseClaimStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'PAID' | 'CANCELLED';
+
 // Sync types for offline support
 export interface SyncQueueItem {
   id: string;
@@ -615,4 +670,81 @@ export interface SyncQueueItem {
   createdAt: string;
   syncedAt?: string;
   error?: string;
+}// Loan types
+export interface LoanInstallment {
+  id: string;
+  loanId: string;
+  periodName: string;
+  amount: number;
+  paidAt?: string | null;
+  payrollRunId?: string | null;
+  status: 'PENDING' | 'PAID' | 'OVERDUE' | 'CANCELLED';
+  createdAt: string;
 }
+
+export interface Loan {
+  id: string;
+  tenantId: string;
+  employeeId: string;
+  employee?: Employee;
+  amount: number;
+  installmentCount: number;
+  installmentAmount: number;
+  purpose?: string | null;
+  remainingBalance: number;
+  startDeductionFrom?: string | null;
+  notes?: string | null;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+  approvedBy?: string | null;
+  approvedAt?: string | null;
+  installments?: LoanInstallment[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Benefit types
+export interface Benefit {
+  id: string;
+  tenantId: string;
+  name: string;
+  code: string;
+  description?: string | null;
+  type: 'ALLOWANCE' | 'INSURANCE' | 'FACILITY' | 'OTHER';
+  amount?: number | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BenefitEnrollment {
+  id: string;
+  benefitId: string;
+  benefit?: Benefit;
+  employeeId: string;
+  status: 'ACTIVE' | 'EXPIRED' | 'CANCELLED';
+  enrolledAt: string;
+  expiredAt?: string | null;
+  cancelledAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Shift types
+export interface ShiftRosterEntry {
+  id: string;
+  employeeId: string;
+  date: string;
+  shift?: {
+    id: string;
+    name: string;
+    startTime: string;
+    endTime: string;
+  };
+  checkIn?: string | null;
+  checkOut?: string | null;
+  status: 'SCHEDULED' | 'PRESENT' | 'ABSENT' | 'LATE' | 'LEAVE';
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Sync types for offline support

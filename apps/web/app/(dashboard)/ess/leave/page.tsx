@@ -10,7 +10,9 @@ import {
   useCreateLeaveRequest,
   useCancelLeaveRequest,
 } from '@/lib/hooks/leave';
+import { useEssLeaveBalances } from '@/lib/hooks/ess';
 import { leaveRequestSchema, type LeaveRequestInput } from '@/lib/schemas/leave';
+import { uploadLeaveDocument } from '@/lib/api/leave';
 import type { LeaveRequest, LeaveType, RequestStatus } from '@/lib/types';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -69,19 +71,51 @@ function formatDate(value: string): string {
 export default function EssLeavePage() {
   const { data, isLoading, error, refetch } = useLeaveRequests();
   const { data: leaveTypes = [] } = useLeaveTypes();
+  const { data: balancesData } = useEssLeaveBalances();
   const createLeaveRequest = useCreateLeaveRequest();
   const cancelLeaveRequest = useCancelLeaveRequest();
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [formError, setFormError] = useState('');
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [docName, setDocName] = useState('');
+  const [docUploading, setDocUploading] = useState(false);
 
   const form = useForm<LeaveRequestInput>({
     resolver: zodResolver(leaveRequestSchema),
-    defaultValues: { leaveTypeId: '', startDate: '', endDate: '', reason: '' },
+    defaultValues: { leaveTypeId: '', startDate: '', endDate: '', reason: '', documentUrl: '' },
   });
 
+  async function handleDocChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setDocUploading(true); setFormError('');
+    try {
+      const res = await uploadLeaveDocument(file);
+      form.setValue('documentUrl', res.documentUrl, { shouldValidate: true });
+      setDocName(res.fileName || file.name);
+    } catch (err) { setFormError(err instanceof Error ? err.message : 'Gagal mengunggah lampiran'); }
+    finally { setDocUploading(false); }
+  }
+
   const requests: LeaveRequest[] = data?.data ?? [];
+
+  // P1(g): saldo cuti real-time di halaman ESS. Bentuk item mengikuti
+  // LeaveService.getBalances (jatah, terpakai, menunggu, carry, hutang, sisa).
+  type BalanceItem = {
+    leaveType?: { name?: string; code?: string };
+    totalEntitled: number | string;
+    totalUsed: number | string;
+    totalPending: number | string;
+    carryForward: number | string;
+    debt?: number | string;
+    available?: number | string;
+  };
+  const balances: BalanceItem[] = Array.isArray(balancesData)
+    ? (balancesData as BalanceItem[])
+    : Array.isArray((balancesData as any)?.data)
+      ? ((balancesData as any).data as BalanceItem[])
+      : [];
 
   async function onSubmit(values: LeaveRequestInput) {
     if (new Date(values.endDate) < new Date(values.startDate)) {
@@ -92,7 +126,8 @@ export default function EssLeavePage() {
     try {
       await createLeaveRequest.mutateAsync(values);
       setDialogOpen(false);
-      form.reset({ leaveTypeId: '', startDate: '', endDate: '', reason: '' });
+      form.reset({ leaveTypeId: '', startDate: '', endDate: '', reason: '', documentUrl: '' });
+      setDocName('');
       refetch();
     } catch (e) {
       setFormError(e instanceof Error ? e.message : 'Gagal mengajukan cuti');
@@ -179,6 +214,29 @@ export default function EssLeavePage() {
           Ajukan Cuti
         </Button>
       </div>
+
+      {balances.length > 0 && (
+        <div className="space-y-2 px-4 pb-2">
+          <h2 className="text-sm font-semibold text-muted-foreground">Saldo Cuti Saya</h2>
+          <div className="grid grid-cols-2 gap-2">
+            {balances.map((b, idx) => (
+              <Card key={`${b.leaveType?.code ?? idx}`} className="p-3">
+                <p className="truncate text-xs font-medium text-muted-foreground">
+                  {b.leaveType?.name ?? b.leaveType?.code ?? 'Cuti'}
+                </p>
+                <p className="mt-1 text-2xl font-bold">
+                  {Number(b.available ?? b.totalEntitled ?? 0)}
+                  <span className="ml-1 text-xs font-normal text-muted-foreground">hari</span>
+                </p>
+                <p className="mt-0.5 text-[10px] text-muted-foreground">
+                  Terpakai {Number(b.totalUsed ?? 0)} · Menunggu {Number(b.totalPending ?? 0)}
+                  {Number(b.carryForward ?? 0) > 0 ? ` · Carry ${Number(b.carryForward)}` : ''}
+                </p>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="space-y-3 px-4">
         {requests.length === 0 ? (
@@ -297,6 +355,15 @@ export default function EssLeavePage() {
               {form.formState.errors.reason && (
                 <p className="text-xs text-destructive">{form.formState.errors.reason.message}</p>
               )}
+            </div>
+
+            {/* P0(b): lampiran pendukung — wajib bila jenis cuti requiresDocument */}
+            <div className="space-y-2">
+              <Label htmlFor="ess-leave-doc">Lampiran (PDF/JPG/PNG/WEBP, maks 5MB)</Label>
+              <Input id="ess-leave-doc" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={handleDocChange} disabled={docUploading} />
+              {docUploading && <p className="text-xs text-muted-foreground">Mengunggah…</p>}
+              {docName && !docUploading && <p className="text-xs text-muted-foreground">Terlampir: {docName}</p>}
+              <input type="hidden" {...form.register('documentUrl')} />
             </div>
 
             <div className="flex gap-2 pt-2">

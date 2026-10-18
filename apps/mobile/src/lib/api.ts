@@ -1,5 +1,5 @@
-import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axios';
-import { AuthTokens, ApiError, ApiResponse } from '@/types/api';
+﻿import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axios';
+import { AuthTokens, ApiError, ApiResponse, ExpenseClaim, ExpenseItem, Announcement, Loan, LoanInstallment, Document, Notification, Benefit, BenefitEnrollment, ShiftRosterEntry } from '@/types/api';
 import * as SecureStore from 'expo-secure-store';
 import { router } from 'expo-router';
 
@@ -82,7 +82,7 @@ class ApiClient {
         { headers: { 'Content-Type': 'application/json' } }
       );
 
-      const tokens = response.data.data;
+      const tokens = ApiClient.unwrap<AuthTokens>(response.data);
       await this.storeTokens(tokens);
       return tokens;
     })();
@@ -112,29 +112,42 @@ class ApiClient {
     ]);
   }
 
+  /**
+   * API Flexy mengembalikan response MENTAH (tanpa envelope) â€” envelope
+   * { success, data } hanya dipakai sebagian kecil endpoint. Unwrap secara
+   * defensif: envelope -> data, selain itu body apa adanya (termasuk list
+   * { data, meta } yang memang harus utuh agar bisa di-destructure pemanggil).
+   */
+  private static unwrap<T>(body: any): T {
+    if (body && typeof body === 'object' && !Array.isArray(body) && 'success' in body && 'data' in body) {
+      return body.data as T;
+    }
+    return body as T;
+  }
+
   async get<T>(url: string, params?: Record<string, any>) {
     const response = await this.client.get<ApiResponse<T>>(url, { params });
-    return response.data.data;
+    return ApiClient.unwrap<T>(response.data);
   }
 
   async post<T>(url: string, data?: any) {
     const response = await this.client.post<ApiResponse<T>>(url, data);
-    return response.data.data;
+    return ApiClient.unwrap<T>(response.data);
   }
 
   async put<T>(url: string, data?: any) {
     const response = await this.client.put<ApiResponse<T>>(url, data);
-    return response.data.data;
+    return ApiClient.unwrap<T>(response.data);
   }
 
   async patch<T>(url: string, data?: any) {
     const response = await this.client.patch<ApiResponse<T>>(url, data);
-    return response.data.data;
+    return ApiClient.unwrap<T>(response.data);
   }
 
   async delete<T>(url: string) {
     const response = await this.client.delete<ApiResponse<T>>(url);
-    return response.data.data;
+    return ApiClient.unwrap<T>(response.data);
   }
 
   // File upload
@@ -171,6 +184,9 @@ export const api = new ApiClient();
 
 // Auth API
 export const authApi = {
+  getEssDashboard: () => api.get<any>('/ess/dashboard'),
+  searchDirectory: (params?: { q?: string; limit?: number }) =>
+    api.get<any[]>('/ess/directory', { params }),
   login: (data: { email: string; password: string; tenantId?: string }) =>
     api.post<AuthTokens & { user: any; permissions: string[] }>('/admin/auth/login', data),
 
@@ -199,6 +215,8 @@ export const authApi = {
 
 // Attendance API
 export const attendanceApi = {
+  getTeamCalendar: (params?: { startDate?: string; endDate?: string }) =>
+    api.get<any[]>('/ess/team-calendar', { params }),
   checkIn: (data: {
     latitude: number;
     longitude: number;
@@ -229,15 +247,14 @@ export const attendanceApi = {
     api.get<{ data: any[]; meta: any }>('/attendance/records', params),
 
   getCorrections: (params?: { page?: number; limit?: number }) =>
-    api.get<{ data: any[]; meta: any }>('/attendance/corrections', params),
+    api.get<{ data: any[]; meta: any }>('/ess/attendance/corrections', params),
 
-  createCorrection: (data: {
-    date: string;
-    checkInTime?: string;
-    checkOutTime?: string;
+  createCorrection: (recordId: string, data: {
+    clockIn?: string;
+    clockOut?: string;
     reason: string;
-    attachment?: string;
-  }) => api.post('/attendance/corrections', data),
+    notes?: string;
+  }) => api.put(`/ess/attendance/correction/${recordId}`, data),
 
   // Shifts
   getShifts: () =>
@@ -254,21 +271,33 @@ export const attendanceApi = {
     api.get<any[]>('/attendance/leave-types'),
 
   getLeaveBalances: (year?: number) =>
-    api.get<any[]>('/attendance/leave-balances', { year }),
+    api.get<any[]>('/attendance/balances', { year }),
 
   getLeaveRequests: (params?: { status?: string; page?: number; limit?: number }) =>
     api.get<{ data: any[]; meta: any }>('/attendance/leave-requests', params),
+
+  getLeaveRequest: (id: string) =>
+    api.get<any>(`/attendance/leave-requests/${id}`),
 
   createLeaveRequest: (data: {
     leaveTypeId: string;
     startDate: string;
     endDate: string;
     reason: string;
-    attachment?: string;
+    documentUrl?: string;
+    eventRef?: string;
   }) => api.post('/attendance/leave-requests', data),
 
+  // Cancel memakai PUT /leave-requests/:id (bukan POST .../cancel yang tidak ada).
   cancelLeaveRequest: (id: string) =>
-    api.post(`/attendance/leave-requests/${id}/cancel`),
+    api.put(`/attendance/leave-requests/${id}`, {}),
+
+  // P0-b: upload lampiran pendukung -> { documentUrl, fileName, mimeType, size }
+  uploadLeaveDocument: (file: { uri: string; name: string; type: string }) =>
+    api.uploadFile<{ documentUrl: string; fileName: string; mimeType: string; size: number }>(
+      '/attendance/leave-requests/document',
+      file,
+    ),
 
   approveLeaveRequest: (id: string, notes?: string) =>
     api.put(`/attendance/leave-requests/${id}/approve${notes ? `?notes=${encodeURIComponent(notes)}` : ''}`, {}),
@@ -297,7 +326,7 @@ export const attendanceApi = {
     api.post(`/attendance/overtime/requests/${id}/reject`, { reason }),
 
   // Biometric
-  enrollFace: (data: { embedding: number[]; quality: number }) =>
+  enrollFace: (data: { embedding: number[]; quality: number; livenessToken?: string }) =>
     api.post('/attendance/biometric/enroll', data),
 
   verifyFace: (data: { embedding: number[]; livenessToken?: string }) =>
@@ -306,7 +335,7 @@ export const attendanceApi = {
   getBiometricStatus: () =>
     api.get<{ enrolled: boolean; enrolledAt?: string }>('/attendance/biometric/status'),
 
-  // Liveness challenge (anti photo-spoof) — wajib sebelum verify/clock-in FACE.
+  // Liveness challenge (anti photo-spoof) â€” wajib sebelum verify/clock-in FACE.
   createLivenessChallenge: () =>
     api.post<{ challengeId: string; actions: ('BLINK' | 'TURN_HEAD')[]; expiresAt: string }>(
       '/attendance/biometric/liveness/challenge',
@@ -455,7 +484,7 @@ export const adminApi = {
     api.post('/admin/notifications/send', data),
 };
 
-// Forum API — IC-06 (mobile feed + thread view)
+// Forum API â€” IC-06 (mobile feed + thread view)
 export interface ForumThread {
   id: string;
   title: string;
@@ -505,7 +534,7 @@ export const forumApi = {
     api.post(`/forum/threads/${id}/report`, { reason }),
 };
 
-// Live Tracking API — GPS ping untuk karyawan lapangan
+// Live Tracking API â€” GPS ping untuk karyawan lapangan
 export interface LiveFieldWorker {
   id: string;
   fullName: string;
@@ -527,4 +556,282 @@ export const liveTrackingApi = {
       // employeeId diambil server-side dari token (CurrentUser) bila didukung;
       // bila endpoint mewajibkan employeeId, isi dari profil user.
     } as Record<string, any>),
+};
+
+// Expense Claim API â€” ESS claim lifecycle (create â†’ submit â†’ approve/reject â†’ pay)
+export interface ExpenseClaimListParams {
+  status?: string;
+  page?: number;
+  limit?: number;
+  q?: string;
+}
+
+export const expenseApi = {
+  getExpenseClaims: (params?: ExpenseClaimListParams) =>
+    api.get<ExpenseClaim[]>('/expense/claims', params as Record<string, any>),
+
+  getExpenseClaim: (id: string) => api.get<ExpenseClaim>(`/expense/claims/${id}`),
+
+  createExpenseClaim: (data: {
+    title: string;
+    description?: string;
+    departmentId?: string;
+    entityId?: string;
+    policyId?: string;
+    paymentMethod?: string;
+    paymentReference?: string;
+    transferToBank?: string;
+    depositorName?: string;
+    transferDate?: string;
+    paymentChannel?: string;
+    notes?: string;
+    items?: Array<{
+      category: string;
+      description?: string;
+      amount: number;
+      date?: string;
+      receiptUrl?: string;
+    }>;
+  }) => api.post<ExpenseClaim>('/expense/claims', data),
+
+  submitExpenseClaim: (id: string) => api.post<ExpenseClaim>(`/expense/claims/${id}/submit`),
+
+  approveExpenseClaim: (id: string, notes?: string) =>
+    api.put<ExpenseClaim>(
+      `/expense/claims/${id}/approve${notes ? `?notes=${encodeURIComponent(notes)}` : ''}`,
+      {},
+    ),
+
+  rejectExpenseClaim: (id: string, reason: string) =>
+    api.put<ExpenseClaim>(
+      `/expense/claims/${id}/reject?reason=${encodeURIComponent(reason)}`,
+      {},
+    ),
+
+  payExpenseClaim: (id: string, paymentData?: {
+    paymentMethod?: string;
+    paymentReference?: string;
+    transferToBank?: string;
+    depositorName?: string;
+    transferDate?: string;
+  }) => api.post<ExpenseClaim>(`/expense/claims/${id}/pay`, paymentData),
+
+  getExpenseClaimItems: (id: string) => api.get<ExpenseItem[]>(`/expense/claims/${id}/items`),
+
+  addExpenseClaimItem: (id: string, data: {
+    category: string;
+    description?: string;
+    amount: number;
+    date?: string;
+    receiptUrl?: string;
+  }) => api.post<ExpenseItem>(`/expense/claims/${id}/items`, data),
+};
+// ============================================================================
+// ESS Additional API Clients (gap closure vs Talenta ESS)
+// ============================================================================
+
+// Announcement API — Pengumuman perusahaan
+export const announcementApi = {
+  getAnnouncements: (params?: { type?: string; limit?: number }) =>
+    api.get<Announcement[]>('/ess/announcements', { params }),
+};
+
+// Loan API — Pinjaman karyawan
+export const loanApi = {
+  getMyLoans: () => api.get<Loan[]>('/ess/loans'),
+  getLoanInstallments: (loanId: string) =>
+    api.get<LoanInstallment[]>(`/ess/loans/${loanId}/installments`),
+};
+
+// Document API — Dokumen perusahaan
+export const documentApi = {
+  getMyDocuments: (params?: { categoryId?: string; status?: string }) =>
+    api.get<Document[]>('/ess/documents', { params }),
+  getDocument: (id: string) => api.get<Document>(`/ess/documents/${id}`),
+};
+
+// Notification API — Notifikasi
+export const notificationApi = {
+  getNotifications: (params?: { includeArchived?: boolean }) =>
+    api.get<Notification[]>('/ess/notifications', { params }),
+  getUnreadCount: () => api.get<{ count: number }>('/ess/notifications/unread-count'),
+  markRead: (id: string) => api.post(`/ess/notifications/${id}/read`),
+  markAllRead: () => api.post('/ess/notifications/read-all'),
+};
+
+// Benefit API — Manfaat karyawan
+export const benefitApi = {
+  getBenefits: (params?: { type?: string; isActive?: boolean }) =>
+    api.get<Benefit[]>('/benefits', { params }),
+  getMyBenefits: () => api.get<BenefitEnrollment[]>('/benefits/enrollments'),
+  enrollBenefit: (data: { benefitId: string }) =>
+    api.post<BenefitEnrollment>('/benefits/enroll', data),
+  cancelEnrollment: (id: string) =>
+    api.post(`/benefits/enrollments/${id}/cancel`),
+};
+
+// ============================================================================
+// Helpdesk API — Ticketing, knowledge base, admin queue (gap closure vs Talenta HR Helpdesk)
+// ============================================================================
+
+export interface HelpdeskTicket {
+  id: string;
+  ticketNumber: string;
+  title: string;
+  description: string;
+  category: string;
+  priority: string;
+  status: string;
+  assignee?: { id: string; fullName: string } | null;
+  employee?: { id: string; fullName: string; email: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface HelpdeskComment {
+  id: string;
+  content: string;
+  attachmentUrl?: string | null;
+  isInternal: boolean;
+  author: { fullName: string } | null;
+  createdAt: string;
+}
+
+export interface KbArticle {
+  id: string;
+  title: string;
+  content: string;
+  category: string;
+  tags: string[];
+  helpfulCount: number;
+  unhelpfulCount: number;
+  viewCount: number;
+  createdAt: string;
+}
+
+// Helpdesk Kategori & prioritas (sent to API)
+export const helpdeskCategory = {
+  PAYROLL: 'PAYROLL',
+  LEAVE: 'LEAVE',
+  DOCUMENT: 'DOCUMENT',
+  POLICY: 'POLICY',
+  BENEFIT: 'BENEFIT',
+  OTHER: 'OTHER',
+} as const;
+
+export type HelpdeskCategory = (typeof helpdeskCategory)[keyof typeof helpdeskCategory];
+
+export const helpdeskPriority = {
+  LOW: 'LOW',
+  NORMAL: 'NORMAL',
+  HIGH: 'HIGH',
+  URGENT: 'URGENT',
+} as const;
+
+export type HelpdeskPriority = (typeof helpdeskPriority)[keyof typeof helpdeskPriority];
+
+export const helpdeskStatus = {
+  OPEN: 'OPEN',
+  IN_PROGRESS: 'IN_PROGRESS',
+  RESOLVED: 'RESOLVED',
+  CLOSED: 'CLOSED',
+} as const;
+
+export type HelpdeskStatus = (typeof helpdeskStatus)[keyof typeof helpdeskStatus];
+
+// Helpdesk API Client — employee endpoints
+export const helpdeskApi = {
+  // Employee: daftar ticket milik saya
+  getMyTickets: (params?: { status?: string; page?: number; limit?: number }) =>
+    api.get<HelpdeskTicket[]>('/ess/helpdesk/my-tickets', { params }),
+
+  // Employee: detail satu ticket + komentar
+  getTicket: (id: string) =>
+    api.get<HelpdeskTicket & { comments: HelpdeskComment[] }>(`/ess/helpdesk/tickets/${id}`),
+
+  // Employee: buat ticket baru
+  createTicket: (data: {
+    category: HelpdeskCategory;
+    title: string;
+    description: string;
+    priority?: HelpdeskPriority;
+  }) => api.post<HelpdeskTicket>('/ess/helpdesk/tickets', data),
+
+  // Employee: tambah komentar
+  addComment: (ticketId: string, data: { content: string; attachmentUrl?: string; isInternal?: boolean }) =>
+    api.post<HelpdeskComment>(`/ess/helpdesk/tickets/${ticketId}/comments`, data),
+
+  // Admin: daftar semua ticket (admin queue)
+  listAllTickets: (params?: { page?: number; limit?: number; status?: string; assignee?: string }) =>
+    api.get<{ data: HelpdeskTicket[]; meta: { total: number; page: number; limit: number } }>(
+      '/ess/helpdesk/all-tickets',
+      { params }
+    ),
+
+  // Admin: daftar ticket dengan filter kategori
+  listTicketsByCategory: (category: string, params?: { page?: number; limit?: number }) =>
+    api.get<{ data: HelpdeskTicket[]; meta: { total: number; page: number; limit: number } }>(
+      '/ess/helpdesk/tickets',
+      { params: { ...params, category } }
+    ),
+
+  // Admin: daftar artikel knowledge base
+  listKnowledgeBaseArticles: (params?: { category?: string; page?: number; limit?: number }) =>
+    api.get<{ data: KbArticle[]; meta: { total: number; page: number; limit: number } }>(
+      '/ess/helpdesk/kb/articles',
+      { params }
+    ),
+
+  // Employee: cari artikel knowledge base
+  searchKnowledgeBase: (q: string, params?: { limit?: number }) =>
+    api.get<KbArticle[]>('/ess/helpdesk/kb/search', { params: { ...params, q } }),
+
+  // Employee: ambil 1 artikel KB
+  getKnowledgeBaseArticle: (id: string) => api.get<KbArticle>(`/ess/helpdesk/kb/articles/${id}`),
+
+  // Employee: vote artikel KB
+  rateKnowledgeBaseArticle: (id: string, helpful: boolean) =>
+    api.post(`/ess/helpdesk/kb/articles/${id}/rate`, { helpful }),
+
+  // Admin: buat artikel KB
+  createKnowledgeBaseArticle: (data: {
+    category?: HelpdeskCategory;
+    title: string;
+    content: string;
+    tags?: string[];
+  }) => api.post<KbArticle>('/ess/helpdesk/kb/articles', data),
+
+  // Admin: ubah artikel KB
+  updateKnowledgeBaseArticle: (id: string, data: {
+    category?: HelpdeskCategory;
+    title?: string;
+    content?: string;
+    tags?: string[];
+  }) => api.patch<KbArticle>(`/ess/helpdesk/kb/articles/${id}`, data),
+
+  // Admin: hapus artikel KB
+  deleteKnowledgeBaseArticle: (id: string) =>
+    api.post(`/ess/helpdesk/kb/articles/${id}/delete`),
+
+  // Admin: bulk assign ticket ke assignee
+  bulkAssignTickets: (data: { ids: string[]; assignedToId: string }) =>
+    api.post<{ updated: number; failed: number }>('/ess/helpdesk/bulk-assign', data),
+
+  // Admin: bulk update status ticket
+  bulkUpdateTicketStatus: (data: { ids: string[]; status: string }) =>
+    api.post<{ updated: number; failed: number }>('/ess/helpdesk/bulk-update-status', data),
+
+  // Admin: statistik helpdesk
+  getStats: () =>
+    api.get<{
+      totalOpen: number;
+      totalInProgress: number;
+      totalResolved: number;
+      totalClosed: number;
+      byCategory: Array<{ category: string; count: number }>;
+      slaCompliance: { respondedOnTime: number; resolvedOnTime: number; total: number };
+    }>('/ess/helpdesk/stats'),
+
+  // Admin: jalankan auto-escalate
+  escalateOverdue: () => api.post<{ escalated: number }>('/ess/helpdesk/escalate-overdue'),
 };

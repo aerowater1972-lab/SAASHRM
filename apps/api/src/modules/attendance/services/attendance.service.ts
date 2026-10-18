@@ -500,6 +500,16 @@ export class AttendanceService {
     });
   }
 
+  // GAP Talenta Mobile: daftar koreksi milik karyawan (untuk layar ESS mobile).
+  async findCorrectionsByRequester(tenantId: string, employeeId: string) {
+    return this.prisma.attendanceCorrection.findMany({
+      where: { requestedBy: employeeId, attendance: { tenantId } },
+      include: { attendance: { select: { id: true, date: true, status: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 30,
+    });
+  }
+
   async closePeriod(tenantId: string, periodId: string, closedBy: string) {
     const period = await this.prisma.payrollPeriod.findFirst({
       where: { id: periodId, tenantId },
@@ -1104,6 +1114,8 @@ export class AttendanceService {
       maxGpsAccuracy?: number | null;
       maxClockSkewMs?: number | null;
       maxTravelSpeedKmh?: number | null;
+      faceMatchThreshold?: number | null;
+      minLivenessScore?: number | null;
       hardBlock?: boolean | null;
     },
   ) {

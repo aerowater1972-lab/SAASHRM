@@ -3,7 +3,7 @@ import { Throttle } from '@nestjs/throttler';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { PermissionGuard } from '@common/guards/permission.guard';
 import { Permissions } from '@common/decorators/permissions.decorator';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { TenantId } from '@common/decorators/tenant.decorator';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { AnalyticsService } from '../services/analytics.service';
@@ -175,5 +175,53 @@ export class AnalyticsController {
   @ApiOperation({ summary: 'Executive dashboard with all KPIs' })
   getDashboardSummary(@TenantId() tenantId: string, @Query() filters: AnalyticsFilterDto) {
     return this.analyticsService.getDashboardSummary(tenantId, filters);
+  }
+
+  @Get('drill-down/:metric')
+  @Permissions('analytics:read')
+  @ApiOperation({
+    summary:
+      'Drill-down record di balik angka KPI: headcount | attendance-late | attendance-absent | leave-pending | leave-used | turnover | recruitment | performance-low',
+  })
+  @ApiQuery({ name: 'startDate', required: false, type: String })
+  @ApiQuery({ name: 'endDate', required: false, type: String })
+  @ApiQuery({ name: 'departmentId', required: false, type: String })
+  @ApiQuery({ name: 'stage', required: false, type: String, description: 'Filter status (recruitment)' })
+  @ApiQuery({ name: 'threshold', required: false, type: String, description: 'Batas skor (performance-low, default 3)' })
+  @ApiQuery({ name: 'limit', required: false, type: String })
+  getDrillDown(
+    @TenantId() tenantId: string,
+    @Param('metric') metric: string,
+    @Query() filters: AnalyticsFilterDto,
+    @Query('stage') stage?: string,
+    @Query('threshold') threshold?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.analyticsService.getDrillDown(tenantId, metric, {
+      ...filters,
+      stage,
+      threshold,
+      limit,
+    });
+  }
+
+  @Get('comparison')
+  @Permissions('analytics:read')
+  @ApiOperation({
+    summary:
+      'Perbandingan KPI periode berjalan vs periode sebelumnya (headcount, hires, exits, turnover, absensi, cuti, payroll, performa)',
+  })
+  getPeriodComparison(@TenantId() tenantId: string, @Query() filters: AnalyticsFilterDto) {
+    return this.analyticsService.getPeriodComparison(tenantId, filters);
+  }
+
+  @Get('dei')
+  @Permissions('analytics:read')
+  @ApiOperation({
+    summary:
+      'DEI / people analytics: distribusi usia, masa kerja, representasi gender per departemen & grade, mix tipe kontrak',
+  })
+  getDeiAnalytics(@TenantId() tenantId: string, @Query() filters: AnalyticsFilterDto) {
+    return this.analyticsService.getDeiAnalytics(tenantId, filters);
   }
 }

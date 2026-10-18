@@ -22,6 +22,12 @@ const buildPrisma = (over: any = {}) => ({
   payrollPeriod: { findFirst: jest.fn() },
   task: { findFirst: jest.fn() },
   project: { findFirst: jest.fn() },
+  attendanceRecord: { findMany: jest.fn().mockResolvedValue([]) },
+  leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
+  holidayCalendar: { findMany: jest.fn().mockResolvedValue([]) },
+  // assertNotSelfApproval (approval.util) — default: approver tak tertaut employee.
+  user: { findUnique: jest.fn().mockResolvedValue(null) },
+  employee: { findUnique: jest.fn().mockResolvedValue(null) },
   ...over,
 });
 
@@ -83,6 +89,7 @@ describe('TimesheetService', () => {
       expect(grid.dayTotals['2026-10-13']).toBe(5.5);
       expect(grid.grandTotal).toBe(9);
       expect(grid.locked).toBe(false);
+      expect(Array.isArray(grid.warnings)).toBe(true);
     });
 
     it('menandai locked=true saat ada periode payroll CLOSED/LOCKED yang menutup rentang', async () => {
@@ -170,7 +177,7 @@ describe('TimesheetService', () => {
 
     it('reviewEntry approve menyetujui + mencatat approver', async () => {
       const prisma = buildPrisma();
-      prisma.timesheetEntry.findFirst.mockResolvedValue({ id: 'ts-1' });
+      prisma.timesheetEntry.findFirst.mockResolvedValue({ id: 'ts-1', status: 'SUBMITTED' });
       const svc = await makeService(prisma);
       await svc.reviewEntry(TENANT, 'ts-1', true, 'hr-1');
       expect(prisma.timesheetEntry.update).toHaveBeenCalledWith(
@@ -182,9 +189,9 @@ describe('TimesheetService', () => {
 
     it('reviewEntry reject menolak entri', async () => {
       const prisma = buildPrisma();
-      prisma.timesheetEntry.findFirst.mockResolvedValue({ id: 'ts-1' });
+      prisma.timesheetEntry.findFirst.mockResolvedValue({ id: 'ts-1', status: 'SUBMITTED' });
       const svc = await makeService(prisma);
-      await svc.reviewEntry(TENANT, 'ts-1', false, 'hr-1');
+      await svc.reviewEntry(TENANT, 'ts-1', false, 'hr-1', 'jam tidak sesuai');
       expect(prisma.timesheetEntry.update).toHaveBeenCalledWith(
         expect.objectContaining({ data: expect.objectContaining({ status: 'REJECTED' }) }),
       );

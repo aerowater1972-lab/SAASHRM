@@ -26,12 +26,15 @@ export class CareerPortalService {
         id: true, title: true, description: true, requirements: true,
         responsibilities: true, minSalary: true, maxSalary: true,
         employmentType: true, location: true, slots: true, filledSlots: true,
-        postedAt: true, closedAt: true,
+        closingDate: true, postedAt: true, closedAt: true,
       },
     });
     if (!job) throw new NotFoundException('Lowongan tidak ditemukan / sudah ditutup');
     if (job.closedAt && new Date(job.closedAt) < new Date()) {
       throw new NotFoundException('Lowongan sudah ditutup');
+    }
+    if (job.closingDate && new Date(job.closingDate) < new Date()) {
+      throw new NotFoundException('Lowongan sudah melewati batas waktu penerimaan lamaran');
     }
     return job;
   }
@@ -43,10 +46,13 @@ export class CareerPortalService {
         tenantId,
         status: 'PUBLISHED' as any,
         OR: [{ closedAt: null }, { closedAt: { gte: new Date() } }],
+        AND: {
+          OR: [{ closingDate: null }, { closingDate: { gte: new Date() } }],
+        },
       },
       select: {
         id: true, title: true, employmentType: true, location: true,
-        minSalary: true, maxSalary: true, postedAt: true,
+        minSalary: true, maxSalary: true, closingDate: true, postedAt: true,
       },
       orderBy: { postedAt: 'desc' },
     });
@@ -90,7 +96,7 @@ export class CareerPortalService {
       const dup = await (this.prisma as any).application.findFirst({
         where: {
           tenantId, jobPostingId: job.id, candidateId: existingCandidate.id,
-          status: { in: ['NEW', 'SCREENING', 'INTERVIEW', 'OFFERED'] as any },
+          status: { in: ['NEW', 'SCREENING', 'INTERVIEW', 'OFFER'] as any },
         },
         select: { id: true },
       });

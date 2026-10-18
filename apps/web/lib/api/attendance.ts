@@ -41,6 +41,19 @@ export async function fetchFlaggedAttendance(reviewed?: 'true' | 'false'): Promi
   });
 }
 
+/** G4 parity: token QR absensi berjendela-waktu (rotasi otomatis) + PNG data URL. */
+export interface AttendanceQrToken {
+  token: string;
+  window: number;
+  expiresAt: string;
+  intervalMs: number;
+  qrDataUrl: string | null;
+}
+
+export async function fetchAttendanceQrToken(): Promise<AttendanceQrToken> {
+  return api.get<AttendanceQrToken>('/attendance/qr-token');
+}
+
 export async function reviewSpoofRecord(id: string, note?: string): Promise<AttendanceRecord> {
   return api.post<AttendanceRecord>(`/attendance/records/${id}/review-spoof`, { note });
 }
@@ -75,6 +88,42 @@ export async function fetchRoster(id: string): Promise<any> {
 
 export async function addRosterEntries(rosterId: string, entries: Array<{ employeeId: string; shiftId: string; date: string }>): Promise<any[]> {
   return api.post<any[]>(`/attendance/rosters/${rosterId}/entries`, { entries });
+}
+
+export async function publishRoster(rosterId: string, notifyEmployees = true): Promise<any> {
+  return api.post<any>(`/attendance/rosters/${rosterId}/publish`, { notifyEmployees });
+}
+
+export async function unpublishRoster(rosterId: string): Promise<any> {
+  return api.post<any>(`/attendance/rosters/${rosterId}/unpublish`, {});
+}
+
+export async function generateSchedule(data: { rosterId: string; startDate: string; endDate: string; pattern: 'rotate' | 'fixed' | 'flex' | '2shift'; shiftId?: string; rotationDays?: number; employeeIds?: string[] }): Promise<any> {
+  return api.post<any>('/attendance/shifts/generate', data);
+}
+
+export async function fetchMySchedule(startDate: string, endDate: string): Promise<any[]> {
+  return api.get<any[]>('/attendance/shifts/employee-schedule/me', { params: { startDate, endDate } });
+}
+
+export async function fetchEmployeeSchedule(startDate: string, endDate: string, employeeId?: string): Promise<any[]> {
+  return api.get<any[]>('/attendance/shifts/employee-schedule', { params: { startDate, endDate, employeeId } as Record<string, unknown> });
+}
+
+export async function syncAttendanceFromRoster(data: { dates?: string[]; rosterId?: string; employeeId?: string }): Promise<any> {
+  return api.post<any>('/attendance/shifts/sync-attendance', data);
+}
+
+export async function requestShiftSwap(rosterEntryId: string, data: { targetEmployeeId: string; date: string; reason?: string }): Promise<any> {
+  return api.post<any>(`/attendance/rosters/${rosterEntryId}/swap`, data);
+}
+
+export async function fetchSwapRequests(params?: { status?: string; employeeId?: string; rosterId?: string }): Promise<any[]> {
+  return api.get<any[]>('/attendance/swap-requests', { params: params as Record<string, unknown> });
+}
+
+export async function decideSwap(id: string, action: 'target-approve' | 'target-reject' | 'hr-approve' | 'hr-reject' | 'cancel'): Promise<any> {
+  return api.post<any>(`/attendance/swap-requests/${id}/${action}`, {});
 }
 
 export async function fetchOvertimeRequests(): Promise<OvertimeRequest[]> {

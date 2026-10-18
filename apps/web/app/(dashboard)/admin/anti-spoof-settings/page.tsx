@@ -13,7 +13,12 @@ import {
 import type { AntiSpoofUpdate } from '@/lib/api/biometric';
 import { hasPermission } from '@/lib/api';
 
-type FieldKey = 'maxGpsAccuracy' | 'maxClockSkewMs' | 'maxTravelSpeedKmh';
+type FieldKey =
+  | 'maxGpsAccuracy'
+  | 'maxClockSkewMs'
+  | 'maxTravelSpeedKmh'
+  | 'faceMatchThreshold'
+  | 'minLivenessScore';
 
 const FIELDS: {
   key: FieldKey;
@@ -39,6 +44,18 @@ const FIELDS: {
     unit: 'km/jam',
     hint: 'Perpindahan lokasi antar presensi yang melebihi kecepatan ini ditandai (indikasi GPS spoofing).',
   },
+  {
+    key: 'faceMatchThreshold',
+    label: 'Skor Kecocokan Wajah Minimal (FACE)',
+    unit: '0-1',
+    hint: 'Skor cosine similarity minimum agar verifikasi wajah dinyatakan cocok. Semakin tinggi, semakin ketat (default 0.85).',
+  },
+  {
+    key: 'minLivenessScore',
+    label: 'Skor Liveness Minimal (Server)',
+    unit: '0-1',
+    hint: 'Skor liveness minimum dari provider agar sesi wajah dinyatakan LIVE. Semakin tinggi, semakin sulit digunakan foto/video palsu (default 0.6).',
+  },
 ];
 
 export default function AntiSpoofSettingsPage() {
@@ -50,6 +67,8 @@ export default function AntiSpoofSettingsPage() {
     maxGpsAccuracy: '',
     maxClockSkewMs: '',
     maxTravelSpeedKmh: '',
+    faceMatchThreshold: '',
+    minLivenessScore: '',
   });
   const [error, setError] = useState<string | null>(null);
 
@@ -62,6 +81,10 @@ export default function AntiSpoofSettingsPage() {
       maxClockSkewMs: overrides.maxClockSkewMs != null ? String(overrides.maxClockSkewMs) : '',
       maxTravelSpeedKmh:
         overrides.maxTravelSpeedKmh != null ? String(overrides.maxTravelSpeedKmh) : '',
+      faceMatchThreshold:
+        overrides.faceMatchThreshold != null ? String(overrides.faceMatchThreshold) : '',
+      minLivenessScore:
+        overrides.minLivenessScore != null ? String(overrides.minLivenessScore) : '',
     });
   }, [overrides]);
 
@@ -88,7 +111,13 @@ export default function AntiSpoofSettingsPage() {
   };
 
   const handleReset = () => {
-    setForm({ maxGpsAccuracy: '', maxClockSkewMs: '', maxTravelSpeedKmh: '' });
+    setForm({
+      maxGpsAccuracy: '',
+      maxClockSkewMs: '',
+      maxTravelSpeedKmh: '',
+      faceMatchThreshold: '',
+      minLivenessScore: '',
+    });
   };
 
   if (!canManage) {

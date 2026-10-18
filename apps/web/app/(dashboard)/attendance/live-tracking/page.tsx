@@ -229,6 +229,11 @@ function ViolationsTab() {
             </div>
           </CardContent>
         </Card>
+      )}
+    </div>
+  );
+}
+
 function ReportsTab({ reportDate, setReportDate }: { reportDate: string; setReportDate: (d: string) => void }) {
   const { data, isLoading, error } = useDailyVisitReport({ date: reportDate });
   if (isLoading) return <div className="animate-pulse">Memuat laporan…</div>;

@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ShiftService } from './shift.service';
 import { PrismaService } from '@common/prisma/prisma.service';
+import { NotificationService } from '@modules/shared/notification/notification.service';
 
 /**
  * Cuti bersama (SKB): pembuatan holiday tipe COLLECTIVE memotong 1 hari
@@ -16,9 +17,18 @@ describe('ShiftService.createHoliday - collective deduction', () => {
     leaveBalance: { findUnique: jest.fn(), update: jest.fn() },
   };
 
+  const mockNotifications = {
+    notifyEmployee: jest.fn().mockResolvedValue(undefined),
+    notify: jest.fn().mockResolvedValue(undefined),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [ShiftService, { provide: PrismaService, useValue: mockPrisma }],
+      providers: [
+        ShiftService,
+        { provide: PrismaService, useValue: mockPrisma },
+        { provide: NotificationService, useValue: mockNotifications },
+      ],
     }).compile();
 
     service = module.get<ShiftService>(ShiftService);

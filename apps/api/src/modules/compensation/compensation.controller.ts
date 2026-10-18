@@ -24,6 +24,13 @@ import {
   CreateSalaryStructureDto,
   SyncAdjustmentDto,
   UpdateSalaryStructureDto,
+  CreateAdjustmentMatrixDto,
+  UpdateAdjustmentMatrixDto,
+  CreateEligibilityCriteriaDto,
+  UpdateEligibilityCriteriaDto,
+  CreateBonusDto,
+  UpdateBonusDto,
+  CompChangeLogQueryDto,
 } from './dto/compensation.dto';
 
 @ApiTags('Compensation Management')
@@ -159,5 +166,137 @@ export class CompensationController {
   @ApiOperation({ summary: 'Total rewards view per employee (CM-05)' })
   totalRewards(@Req() req: any, @Param('employeeId') employeeId: string) {
     return this.comp.totalRewards(req.user.tenantId, employeeId);
+  }
+
+  // ==================== TALPARITY: ADJUSTMENT MATRIX ====================
+
+  @Post('matrices')
+  @Permissions('compensation:manage')
+  @ApiOperation({ summary: 'Buat salary adjustment matrix (Talenta parity)' })
+  createMatrix(@Req() req: any, @Body() dto: CreateAdjustmentMatrixDto) {
+    return this.comp.createMatrix(req.user.tenantId, dto);
+  }
+
+  @Get('matrices')
+  @Permissions('compensation:view')
+  @ApiOperation({ summary: 'Daftar salary adjustment matrix' })
+  listMatrices(
+    @Req() req: any,
+    @Query('matrixType') matrixType?: string,
+    @Query('isActive') isActive?: string,
+  ) {
+    return this.comp.listMatrices(req.user.tenantId, {
+      matrixType,
+      isActive: isActive !== undefined ? isActive === 'true' : undefined,
+    });
+  }
+
+  @Patch('matrices/:id')
+  @Permissions('compensation:manage')
+  @ApiOperation({ summary: 'Update adjustment matrix' })
+  updateMatrix(@Req() req: any, @Param('id') id: string, @Body() dto: UpdateAdjustmentMatrixDto) {
+    return this.comp.updateMatrix(req.user.tenantId, id, dto);
+  }
+
+  @Delete('matrices/:id')
+  @Permissions('compensation:manage')
+  @ApiOperation({ summary: 'Nonaktifkan adjustment matrix (soft delete)' })
+  deleteMatrix(@Req() req: any, @Param('id') id: string) {
+    return this.comp.deleteMatrix(req.user.tenantId, id);
+  }
+
+  // ==================== TALPARITY: ELIGIBILITY CRITERIA ====================
+
+  @Post('eligibility')
+  @Permissions('compensation:manage')
+  @ApiOperation({ summary: 'Buat kriteria kelayakan kompensasi (Talenta parity)' })
+  createEligibilityCriteria(@Req() req: any, @Body() dto: CreateEligibilityCriteriaDto) {
+    return this.comp.createEligibilityCriteria(req.user.tenantId, dto);
+  }
+
+  @Get('eligibility')
+  @Permissions('compensation:view')
+  @ApiOperation({ summary: 'Daftar kriteria kelayakan' })
+  listEligibilityCriterias(
+    @Req() req: any,
+    @Query('scope') scope?: string,
+    @Query('isActive') isActive?: string,
+  ) {
+    return this.comp.listEligibilityCriterias(req.user.tenantId, {
+      scope,
+      isActive: isActive !== undefined ? isActive === 'true' : undefined,
+    });
+  }
+
+  @Patch('eligibility/:id')
+  @Permissions('compensation:manage')
+  @ApiOperation({ summary: 'Update kriteria kelayakan' })
+  updateEligibilityCriteria(@Req() req: any, @Param('id') id: string, @Body() dto: UpdateEligibilityCriteriaDto) {
+    return this.comp.updateEligibilityCriteria(req.user.tenantId, id, dto);
+  }
+
+  @Delete('eligibility/:id')
+  @Permissions('compensation:manage')
+  @ApiOperation({ summary: 'Nonaktifkan kriteria kelayakan (soft delete)' })
+  deleteEligibilityCriteria(@Req() req: any, @Param('id') id: string) {
+    return this.comp.deleteEligibilityCriteria(req.user.tenantId, id);
+  }
+
+  // ==================== TALPARITY: BONUS MANAGEMENT ====================
+
+  @Post('bonuses')
+  @Permissions('compensation:manage')
+  @ApiOperation({ summary: 'Buat bonus karyawan (Talenta parity)' })
+  createBonus(@Req() req: any, @Body() dto: CreateBonusDto) {
+    return this.comp.createBonus(req.user.tenantId, dto);
+  }
+
+  @Get('bonuses')
+  @Permissions('compensation:view')
+  @ApiOperation({ summary: 'Daftar bonus karyawan' })
+  listBonuses(
+    @Req() req: any,
+    @Query('employeeId') employeeId?: string,
+    @Query('status') status?: string,
+    @Query('bonusType') bonusType?: string,
+  ) {
+    return this.comp.listBonuses(req.user.tenantId, { employeeId, status, bonusType });
+  }
+
+  @Patch('bonuses/:id')
+  @Permissions('compensation:manage')
+  @ApiOperation({ summary: 'Update bonus' })
+  updateBonus(@Req() req: any, @Param('id') id: string, @Body() dto: UpdateBonusDto) {
+    return this.comp.updateBonus(req.user.tenantId, id, dto);
+  }
+
+  @Post('bonuses/:id/approve')
+  @Permissions('compensation:approve')
+  @ApiOperation({ summary: 'Approve bonus' })
+  approveBonus(@Req() req: any, @Param('id') id: string) {
+    return this.comp.approveBonus(req.user.tenantId, id, req.user.id ?? req.user.sub);
+  }
+
+  @Post('bonuses/:id/pay')
+  @Permissions('compensation:manage')
+  @ApiOperation({ summary: 'Bayarkan bonus yang sudah disetujui' })
+  payBonus(@Req() req: any, @Param('id') id: string) {
+    return this.comp.payBonus(req.user.tenantId, id, req.user.id ?? req.user.sub);
+  }
+
+  @Post('bonuses/:id/reject')
+  @Permissions('compensation:approve')
+  @ApiOperation({ summary: 'Tolak bonus' })
+  rejectBonus(@Req() req: any, @Param('id') id: string) {
+    return this.comp.rejectBonus(req.user.tenantId, id, req.user.id ?? req.user.sub);
+  }
+
+  // ==================== TALPARITY: CHANGE LOG (AUDIT TRAIL) ====================
+
+  @Get('change-logs')
+  @Permissions('compensation:view')
+  @ApiOperation({ summary: 'Audit trail perubahan kompensasi (Talenta parity)' })
+  listChangeLogs(@Req() req: any, @Query() query: CompChangeLogQueryDto) {
+    return this.comp.listChangeLogs(req.user.tenantId, query);
   }
 }

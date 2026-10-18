@@ -15,8 +15,12 @@ import {
 export function useEnrollBiometric() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: { type: BiometricType; reference: string; deviceId?: string }) =>
-      enrollBiometric(data),
+    mutationFn: (data: {
+      type: BiometricType;
+      reference: string;
+      deviceId?: string;
+      livenessToken?: string;
+    }) => enrollBiometric(data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['ess', 'biometric'] });
     },
@@ -26,8 +30,13 @@ export function useEnrollBiometric() {
 export function useEnrollBiometricForEmployee() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: { employeeId: string; type: BiometricType; reference: string; deviceId?: string }) =>
-      enrollBiometricForEmployee(data),
+    mutationFn: (data: {
+      employeeId: string;
+      type: BiometricType;
+      reference: string;
+      deviceId?: string;
+      livenessToken?: string;
+    }) => enrollBiometricForEmployee(data),
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: ['admin', 'biometric', vars.employeeId] });
     },
@@ -64,7 +73,7 @@ export function useDeleteBiometricCredential(employeeId?: string) {
 
 export function useVerifyFace() {
   return useMutation({
-    mutationFn: (data: { embedding: number[] }) => verifyFace(data),
+    mutationFn: (data: { embedding: number[]; livenessToken?: string }) => verifyFace(data),
   });
 }
 

@@ -8,7 +8,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   const loadAuth = useAuthStore((state) => state.loadStoredAuth);
 
   // Load stored auth on app start
-  if (typeof window !== 'undefined') {
+  if (typeof globalThis !== 'undefined') {
     loadAuth();
   }
 

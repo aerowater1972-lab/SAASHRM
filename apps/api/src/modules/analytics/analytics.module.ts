@@ -7,19 +7,33 @@ import { AttritionPredictionController } from './controllers/attrition-predictio
 import { ScheduledReportService } from './services/scheduled-report.service';
 import { ScheduledReportController } from './controllers/scheduled-report.controller';
 import { ScheduledReportCron } from './scheduled-report.cron';
+import { CustomDashboardController } from './controllers/custom-dashboard.controller';
+import { CustomDashboardService } from './services/custom-dashboard.service';
 import { IntegrationsModule } from '@modules/integrations/integrations.module';
 
 @Module({
   imports: [IntegrationsModule],
-  controllers: [AnalyticsController, AttritionPredictionController, ScheduledReportController],
+  controllers: [
+    AnalyticsController,
+    AttritionPredictionController,
+    ScheduledReportController,
+    CustomDashboardController,
+  ],
   providers: [
     AnalyticsService,
     WorkforceInsightsService,
     AttritionPredictionService,
     ScheduledReportService,
     ScheduledReportCron,
+    CustomDashboardService,
   ],
-  exports: [AnalyticsService, WorkforceInsightsService, AttritionPredictionService, ScheduledReportService],
+  exports: [
+    AnalyticsService,
+    WorkforceInsightsService,
+    AttritionPredictionService,
+    ScheduledReportService,
+    CustomDashboardService,
+  ],
 })
 export class AnalyticsModule {}
 

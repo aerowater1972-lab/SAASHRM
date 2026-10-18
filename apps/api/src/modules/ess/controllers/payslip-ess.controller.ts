@@ -1,5 +1,5 @@
-import { Controller, Get, Post, Param, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { Controller, Get, Post, Param, Query, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { NotFoundException } from '@nestjs/common';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { PermissionGuard } from '@common/guards/permission.guard';
@@ -39,6 +39,23 @@ export class PayslipEssController {
       throw new NotFoundException('Payslip not available');
     }
     return payslip;
+  }
+
+  @Get(':id/pdf-with-password')
+  @Permissions('ess:payslip:read')
+  @ApiOperation({ summary: 'Payslip PDF protected by password (BR-04: approved runs only)' })
+  @ApiQuery({ name: 'password', required: false })
+  async getPayslipPdfWithPassword(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @CurrentUser('employeeId') employeeId: string,
+    @Query('password') password?: string,
+  ) {
+    const payslip = await this.payslipService.findOne(tenantId, id, { employeeId, permissions: [] });
+    if (!VISIBLE_RUN_STATUSES.includes((payslip as any)?.run?.status)) {
+      throw new NotFoundException('Payslip not available');
+    }
+    return this.payslipService.generatePdfWithPassword(tenantId, id, { employeeId, permissions: [] }, password);
   }
 
   @Post(':id/acknowledge')

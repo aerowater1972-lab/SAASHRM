@@ -46,6 +46,7 @@ import {
   SquareKanban,
   FolderKanban,
   CalendarRange,
+  Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -122,6 +123,9 @@ const navItems: NavGroup[] = [
     items: [
       { href: '/benefits', label: 'Benefits', icon: Gift },
       { href: '/assets', label: 'Assets', icon: Briefcase },
+      { href: '/assets/requests', label: 'Permintaan Aset', icon: ClipboardList, permission: 'assets:request:read' },
+      { href: '/assets/transfers', label: 'Mutasi Aset', icon: Repeat, permission: 'assets:transfer:read' },
+      { href: '/assets/disposals', label: 'Penghapusan Aset', icon: Trash2, permission: 'assets:disposal:read' },
     ],
   },
   {

@@ -11,6 +11,8 @@ import { EventBusService } from '@modules/shared/events/event-bus.service';
 import { OvertimeService } from './overtime.service';
 import { BiometricService } from './biometric.service';
 import { LivenessService } from './liveness.service';
+import { QrTokenService } from './qr-token.service';
+import { PushNotificationService } from '@modules/shared/notification/push-notification.service';
 import { AttendanceStatus } from '@prisma/client';
 
 describe('AttendanceService', () => {
@@ -54,6 +56,10 @@ describe('AttendanceService', () => {
     },
     workLocation: {
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
     },
     user: {
       findMany: jest.fn().mockResolvedValue([]),
@@ -87,6 +93,19 @@ describe('AttendanceService', () => {
     verifyChallenge: jest.fn(),
   };
 
+  const mockQrTokenService = {
+    issue: jest.fn(),
+    toDataUrl: jest.fn(),
+    consume: jest.fn(),
+  };
+
+  const mockPushNotificationService = {
+    sendToEmployee: jest.fn().mockResolvedValue({ sent: 0 }),
+    register: jest.fn(),
+    unregister: jest.fn(),
+    listDevices: jest.fn(),
+  };
+
   const mockConfig = {
     get: jest.fn((key: string, defaultValue?: any) => defaultValue),
   };
@@ -118,6 +137,8 @@ describe('AttendanceService', () => {
         { provide: OvertimeService, useValue: mockOvertimeService },
         { provide: BiometricService, useValue: mockBiometricService },
         { provide: LivenessService, useValue: mockLivenessService },
+        { provide: QrTokenService, useValue: mockQrTokenService },
+        { provide: PushNotificationService, useValue: mockPushNotificationService },
       ],
     }).compile();
 
@@ -193,11 +214,16 @@ describe('AttendanceService', () => {
       expect(result).toBeDefined();
     });
 
-    it('should accept non-GPS methods without geofence checks', async () => {
-      mockPrisma.attendanceRecord.upsert.mockResolvedValue({ ...baseRecord });
-      const dto = { method: 'QR' as any, latitude: 1.3521, longitude: 103.8198 };
-      const result = await service.clockIn('default', 'emp-1', dto as any);
-      expect(result).toBeDefined();
+    it('should now apply geofence to non-GPS methods with coordinates (perbaikan Q1)', async () => {
+      const dto = {
+        method: 'QR' as any,
+        qrToken: '12.abc',
+        latitude: 1.3521,
+        longitude: 103.8198,
+      };
+      await expect(service.clockIn('default', 'emp-1', dto as any)).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 
@@ -558,10 +584,10 @@ describe('AttendanceService', () => {
       expect(result.clockInFlags.some((f: string) => f.includes('Impossible travel speed'))).toBe(true);
     });
 
-    it('should NOT flag non-GPS methods regardless of accuracy', async () => {
+    it('should now flag non-GPS methods with coordinates and missing/poor accuracy (perbaikan audit)', async () => {
       const dto = { method: 'QR' as any, latitude: -6.2, longitude: 106.8 };
       const result: any = await service.clockIn('default', 'emp-1', dto as any);
-      expect(result.isSuspicious).toBe(false);
+      expect(result.isSuspicious).toBe(true);
     });
 
     it('should honour a stricter per-tenant GPS accuracy override', async () => {
@@ -618,7 +644,10 @@ describe('AttendanceService', () => {
       mockPrisma.employee.findUnique.mockResolvedValue({ workLocationId: null });
       mockPrisma.attendanceRecord.findFirst.mockResolvedValue(null);
       mockPrisma.attendanceRecord.upsert.mockResolvedValue({ ...baseRecord });
-      mockPrisma.featureFlag.findFirst.mockResolvedValue({ enabled: true });
+      // Flag PPE aktif; flag lain (mis. attendance_require_face) tetap mati.
+      mockPrisma.featureFlag.findFirst.mockImplementation((args: any) =>
+        Promise.resolve(args?.where?.feature === 'ppe_mandatory_clock_in' ? { enabled: true } : null),
+      );
     });
 
     const gpsDto = {
@@ -814,6 +843,310 @@ describe('AttendanceService', () => {
       await expect(service.reviewSpoof('default', 'att-1', 'hr-1')).rejects.toThrow(
         BadRequestException,
       );
+    });
+  });
+
+  describe('geofence semua metode (perbaikan gap Q1)', () => {
+    const hq = {
+      id: 'wl-1',
+      name: 'HQ',
+      latitude: -6.2,
+      longitude: 106.8,
+      radiusMeters: 100,
+      isFlexible: false,
+    };
+
+    beforeEach(() => {
+      mockPrisma.attendanceRecord.findUnique.mockResolvedValue(null);
+      mockPrisma.rosterEntry.findUnique.mockResolvedValue(null);
+      mockPrisma.tenantEntity.findFirst.mockResolvedValue({ id: 'ent-1' });
+      mockPrisma.attendanceRecord.upsert.mockResolvedValue({ ...baseRecord });
+      mockPrisma.employee.findUnique.mockResolvedValue({ workLocationId: 'wl-1' });
+      mockPrisma.workLocation.findUnique.mockResolvedValue(hq);
+      mockPrisma.featureFlag.findFirst.mockResolvedValue(null);
+      mockBiometricService.verifyFace.mockResolvedValue({ matched: true, score: 0.9 });
+    });
+
+    it('menolak clock-in FACE di luar radius geofence', async () => {
+      const dto = {
+        method: 'FACE' as any,
+        latitude: -6.5, // ~33km dari HQ
+        longitude: 106.8,
+        embedding: [0.1, 0.2],
+        livenessToken: 'tok',
+      };
+      await expect(service.clockIn('default', 'emp-1', dto as any)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(mockPrisma.attendanceRecord.upsert).not.toHaveBeenCalled();
+    });
+
+    it('menerima clock-in FACE di dalam radius geofence', async () => {
+      const dto = {
+        method: 'FACE' as any,
+        latitude: -6.2001,
+        longitude: 106.8,
+        embedding: [0.1],
+        livenessToken: 'tok',
+      };
+      const result = await service.clockIn('default', 'emp-1', dto as any);
+      expect(result).toBeDefined();
+      expect(mockPrisma.attendanceRecord.upsert).toHaveBeenCalled();
+    });
+
+    it('method MANUAL (input HR) tetap bypass geofence', async () => {
+      const dto = { method: 'MANUAL' as any, latitude: -6.5, longitude: 106.8 };
+      await expect(service.clockIn('default', 'emp-1', dto as any)).resolves.toBeDefined();
+    });
+  });
+
+  describe('restriksi jaringan kantor (gap G1)', () => {
+    const restricted = {
+      workLocation: { name: 'HQ', allowedIpCidrs: ['203.0.113.0/24'], allowedWifiSsids: ['OfficeWiFi'] },
+    };
+
+    beforeEach(() => {
+      mockPrisma.attendanceRecord.findUnique.mockResolvedValue(null);
+      mockPrisma.rosterEntry.findUnique.mockResolvedValue(null);
+      mockPrisma.tenantEntity.findFirst.mockResolvedValue({ id: 'ent-1' });
+      mockPrisma.attendanceRecord.upsert.mockResolvedValue({ ...baseRecord });
+      mockPrisma.featureFlag.findFirst.mockResolvedValue(null);
+    });
+
+    it('menolak clock-in di luar IP/SSID kantor', async () => {
+      mockPrisma.employee.findUnique.mockResolvedValue(restricted);
+      const dto = { method: 'GPS' as any, latitude: -6.2, longitude: 106.8 };
+      await expect(
+        service.clockIn('default', 'emp-1', dto as any, { clientIp: '198.51.100.9' }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockPrisma.attendanceRecord.upsert).not.toHaveBeenCalled();
+    });
+
+    it('menerima clock-in dari IP kantor (CIDR match) — geofence skip tanpa workLocationId', async () => {
+      mockPrisma.employee.findUnique.mockResolvedValue(restricted);
+      const dto = { method: 'GPS' as any, latitude: -6.2, longitude: 106.8 };
+      await expect(
+        service.clockIn('default', 'emp-1', dto as any, { clientIp: '203.0.113.44' }),
+      ).resolves.toBeDefined();
+    });
+
+    it('menerima SSID kantor sebagai alternatif (case-insensitive)', async () => {
+      mockPrisma.employee.findUnique.mockResolvedValue(restricted);
+      const dto = {
+        method: 'GPS' as any,
+        latitude: -6.2,
+        longitude: 106.8,
+        wifiSsid: 'officewifi',
+      };
+      await expect(
+        service.clockIn('default', 'emp-1', dto as any, { clientIp: '198.51.100.9' }),
+      ).resolves.toBeDefined();
+    });
+
+    it('lokasi tanpa allowlist (kedua list kosong) tidak direstriksi', async () => {
+      mockPrisma.employee.findUnique.mockResolvedValue({
+        workLocation: { name: 'HQ', allowedIpCidrs: [], allowedWifiSsids: [] },
+      });
+      const dto = { method: 'GPS' as any, latitude: -6.2, longitude: 106.8 };
+      await expect(
+        service.clockIn('default', 'emp-1', dto as any, { clientIp: '198.51.100.9' }),
+      ).resolves.toBeDefined();
+    });
+
+    it('exact-IP rule juga diterima', async () => {
+      mockPrisma.employee.findUnique.mockResolvedValue({
+        workLocation: { name: 'HQ', allowedIpCidrs: ['203.0.113.44'], allowedWifiSsids: [] },
+      });
+      const dto = { method: 'GPS' as any, latitude: -6.2, longitude: 106.8 };
+      await expect(
+        service.clockIn('default', 'emp-1', dto as any, { clientIp: '::ffff:203.0.113.44' }),
+      ).resolves.toBeDefined();
+    });
+  });
+
+  describe('QR token wajib (gap G4)', () => {
+    beforeEach(() => {
+      mockPrisma.attendanceRecord.findUnique.mockResolvedValue(null);
+      mockPrisma.rosterEntry.findUnique.mockResolvedValue(null);
+      mockPrisma.tenantEntity.findFirst.mockResolvedValue({ id: 'ent-1' });
+      mockPrisma.attendanceRecord.upsert.mockResolvedValue({ ...baseRecord });
+      mockPrisma.featureFlag.findFirst.mockResolvedValue(null);
+      mockPrisma.employee.findUnique.mockResolvedValue(null);
+    });
+
+    it('method QR memanggil consume qrToken sekali', async () => {
+      const dto = { method: 'QR' as any, qrToken: '123.abc' };
+      await service.clockIn('default', 'emp-1', dto as any);
+      expect(mockQrTokenService.consume).toHaveBeenCalledWith('default', 'emp-1', '123.abc');
+      expect(mockPrisma.attendanceRecord.upsert).toHaveBeenCalled();
+    });
+
+    it('consume gagal → clock-in QR ditolak, record tidak ditulis', async () => {
+      mockQrTokenService.consume.mockImplementationOnce(() => {
+        throw new ForbiddenException('Token QR sudah dipakai');
+      });
+      const dto = { method: 'QR' as any, qrToken: 'bad' };
+      await expect(service.clockIn('default', 'emp-1', dto as any)).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(mockPrisma.attendanceRecord.upsert).not.toHaveBeenCalled();
+    });
+
+    it('method GPS tidak memerlukan qrToken', async () => {
+      const dto = { method: 'GPS' as any, latitude: -6.2, longitude: 106.8 };
+      await service.clockIn('default', 'emp-1', dto as any);
+      expect(mockQrTokenService.consume).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('push notification spoof flag (gap G2)', () => {
+    it('mengirim push ke HR saat flag anti-spoof terdeteksi', async () => {
+      mockPrisma.attendanceRecord.findUnique.mockResolvedValue(null);
+      mockPrisma.rosterEntry.findUnique.mockResolvedValue(null);
+      mockPrisma.tenantEntity.findFirst.mockResolvedValue({ id: 'ent-1' });
+      mockPrisma.attendanceRecord.upsert.mockResolvedValue({ ...baseRecord });
+      mockPrisma.featureFlag.findFirst.mockResolvedValue(null);
+      mockPrisma.employee.findUnique.mockResolvedValue(null);
+      mockPrisma.user.findMany.mockResolvedValue([{ employeeId: 'hr-1' }, { employeeId: 'emp-1' }]);
+
+      const dto = { method: 'GPS' as any, latitude: -6.2, longitude: 106.8, accuracy: 9999 };
+      await service.clockIn('default', 'emp-1', dto as any);
+
+      expect(mockPushNotificationService.sendToEmployee).toHaveBeenCalledWith(
+        'hr-1',
+        'Presensi Mencurigakan',
+        expect.any(String),
+        expect.objectContaining({ type: 'ATTENDANCE_SPOOF_FLAG', employeeId: 'emp-1' }),
+      );
+      const recipients = mockPushNotificationService.sendToEmployee.mock.calls.map(
+        (c: any[]) => c[0],
+      );
+      expect(recipients).toEqual(['hr-1']);
+    });
+  });
+
+  describe('anti-spoof hard-block policy (gap audit: flag vs tolak)', () => {
+    beforeEach(() => {
+      mockPrisma.attendanceRecord.findUnique.mockResolvedValue(null);
+      mockPrisma.rosterEntry.findUnique.mockResolvedValue(null);
+      mockPrisma.tenantEntity.findFirst.mockResolvedValue({ id: 'ent-1' });
+      mockPrisma.featureFlag.findFirst.mockResolvedValue(null);
+      mockPrisma.employee.findUnique.mockResolvedValue(null);
+    });
+
+    it('hardBlock=true → absensi GPS mencurigakan DITOLAK, record tidak ditulis', async () => {
+      mockPrisma.tenant.findUnique.mockResolvedValue({
+        settings: { antiSpoof: { hardBlock: true } },
+      });
+      mockPrisma.attendanceRecord.upsert.mockResolvedValue({ ...baseRecord });
+
+      const dto = { method: 'GPS' as any, latitude: -6.2, longitude: 106.8, accuracy: 9999 };
+      await expect(service.clockIn('default', 'emp-1', dto as any)).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(mockPrisma.attendanceRecord.upsert).not.toHaveBeenCalled();
+    });
+
+    it('hardBlock=false (default) → tetap flag-only, record disimpan', async () => {
+      mockPrisma.tenant.findUnique.mockResolvedValue({ settings: { antiSpoof: { hardBlock: false } } });
+      mockPrisma.attendanceRecord.upsert.mockResolvedValue({ ...baseRecord });
+
+      const dto = { method: 'GPS' as any, latitude: -6.2, longitude: 106.8, accuracy: 9999 };
+      await expect(service.clockIn('default', 'emp-1', dto as any)).resolves.toBeDefined();
+      expect(mockPrisma.attendanceRecord.upsert).toHaveBeenCalled();
+    });
+
+    it('hardBlock=true tapi absensi bersih → lolos', async () => {
+      mockPrisma.tenant.findUnique.mockResolvedValue({
+        settings: { antiSpoof: { hardBlock: true } },
+      });
+      mockPrisma.attendanceRecord.upsert.mockResolvedValue({ ...baseRecord });
+
+      const dto = {
+        method: 'GPS' as any,
+        latitude: -6.2,
+        longitude: 106.8,
+        accuracy: 10,
+        clientTimestamp: new Date().toISOString(),
+      };
+      await expect(service.clockIn('default', 'emp-1', dto as any)).resolves.toBeDefined();
+    });
+  });
+
+  describe('anti-spoof suspicion untuk metode FACE (gap audit: non-GPS)', () => {
+    beforeEach(() => {
+      mockPrisma.attendanceRecord.findUnique.mockResolvedValue(null);
+      mockPrisma.rosterEntry.findUnique.mockResolvedValue(null);
+      mockPrisma.tenantEntity.findFirst.mockResolvedValue({ id: 'ent-1' });
+      mockPrisma.tenant.findUnique.mockResolvedValue({ settings: {} });
+      mockPrisma.featureFlag.findFirst.mockResolvedValue(null);
+      mockPrisma.employee.findUnique.mockResolvedValue(null);
+      mockBiometricService.verifyFace.mockResolvedValue({ matched: true, score: 0.9 });
+    });
+
+    it('FACE dengan accuracy buruk ikut ditandai mencurigakan (bukan hanya GPS)', async () => {
+      mockPrisma.attendanceRecord.upsert.mockResolvedValue({ ...baseRecord });
+      const dto = {
+        method: 'FACE' as any,
+        latitude: -6.2,
+        longitude: 106.8,
+        accuracy: 9999,
+        embedding: [0.1],
+        livenessToken: 'tok',
+      };
+      await service.clockIn('default', 'emp-1', dto as any);
+      const upsertArg = mockPrisma.attendanceRecord.upsert.mock.calls[0][0];
+      expect(upsertArg.create.clockInFlags.length).toBeGreaterThan(0);
+      expect(upsertArg.create.isSuspicious).toBe(true);
+    });
+  });
+
+  describe('kebijakan wajib verifikasi wajah (feature flag attendance_require_face)', () => {
+    beforeEach(() => {
+      mockPrisma.attendanceRecord.findUnique.mockResolvedValue(null);
+      mockPrisma.rosterEntry.findUnique.mockResolvedValue(null);
+      mockPrisma.tenantEntity.findFirst.mockResolvedValue({ id: 'ent-1' });
+      mockPrisma.tenant.findUnique.mockResolvedValue({ settings: {} });
+      mockPrisma.employee.findUnique.mockResolvedValue(null);
+      mockBiometricService.verifyFace.mockResolvedValue({ matched: true, score: 0.9 });
+      // Flag attendance_require_face aktif; flag PPE tetap mati.
+      mockPrisma.featureFlag.findFirst.mockImplementation((args: any) =>
+        Promise.resolve(args?.where?.feature === 'attendance_require_face' ? { enabled: true } : null),
+      );
+    });
+
+    it('flag aktif + metode GPS → ditolak', async () => {
+      const dto = { method: 'GPS' as any, latitude: -6.2, longitude: 106.8, accuracy: 10 };
+      await expect(service.clockIn('default', 'emp-1', dto as any)).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(mockPrisma.attendanceRecord.upsert).not.toHaveBeenCalled();
+    });
+
+    it('flag aktif + metode FACE → lolos', async () => {
+      mockPrisma.attendanceRecord.upsert.mockResolvedValue({ ...baseRecord });
+      const dto = {
+        method: 'FACE' as any,
+        latitude: -6.2,
+        longitude: 106.8,
+        accuracy: 10,
+        embedding: [0.1],
+        livenessToken: 'tok',
+      };
+      await expect(service.clockIn('default', 'emp-1', dto as any)).resolves.toBeDefined();
+    });
+
+    it('flag aktif + metode MANUAL (input HR) → dikecualikan', async () => {
+      mockPrisma.attendanceRecord.upsert.mockResolvedValue({ ...baseRecord });
+      const dto = { method: 'MANUAL' as any };
+      await expect(service.clockIn('default', 'emp-1', dto as any)).resolves.toBeDefined();
+    });
+
+    it('flag mati → GPS tetap boleh', async () => {
+      mockPrisma.featureFlag.findFirst.mockResolvedValue(null);
+      mockPrisma.attendanceRecord.upsert.mockResolvedValue({ ...baseRecord });
+      const dto = { method: 'GPS' as any, latitude: -6.2, longitude: 106.8, accuracy: 10 };
+      await expect(service.clockIn('default', 'emp-1', dto as any)).resolves.toBeDefined();
     });
   });
 });

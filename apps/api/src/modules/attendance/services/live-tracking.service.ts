@@ -528,7 +528,7 @@ export class LiveTrackingService {
         recordedAt: { gte: reportDate, lt: nextDay },
         ...(opts?.employeeId ? { employeeId: opts.employeeId } : {}),
       },
-      orderBy: { employeeId: true, recordedAt: 'asc' },
+      orderBy: [{ employeeId: 'asc' }, { recordedAt: 'asc' }],
     });
 
     const violations = await this.prisma.territoryViolation.findMany({

@@ -174,6 +174,11 @@ export class Feedback360Service {
           const questionId =
             questionByText.get((r.questionText ?? '').toLowerCase()) ??
             r.questionId;
+          if (!questionId) {
+            throw new BadRequestException(
+              `Pertanyaan tidak dikenal: ${r.questionText ?? '(tanpa teks)'}`,
+            );
+          }
           return {
             feedback360Id: id,
             questionId,

@@ -25,3 +25,10 @@ export class CreateOfferDto {
   @IsString()
   notes?: string;
 }
+
+/** Talenta offer e-signature: reference dokumen tanda tangan (Mekari Sign). */
+export class SignOfferDto {
+  @ApiProperty({ description: 'Referensi dokumen tanda tangan dari penyedia e-signature' })
+  @IsString()
+  signatureRef!: string;
+}

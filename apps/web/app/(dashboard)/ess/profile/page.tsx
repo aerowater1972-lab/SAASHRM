@@ -2,7 +2,15 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useEssProfile, useEssPreferences, useUpdateEssPreferences } from '@/lib/hooks/ess';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import {
+  useEssProfile,
+  useEssPreferences,
+  useUpdateEssPreferences,
+  useUpdateEssProfile,
+  useOwnProfileChangeRequests,
+} from '@/lib/hooks/ess';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -12,23 +20,60 @@ import { Switch } from '@/components/ui/switch';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/ui/data-states';
-import { Clock, CalendarDays, Wallet, User, Bell, ChevronLeft } from 'lucide-react';
+import { Clock, CalendarDays, Wallet, User, Bell, ChevronLeft, Pencil, X, Check } from 'lucide-react';
 
 interface ProfileData {
   fullName?: string;
   employeeId?: string;
-  nik?: string;
+  idCardNumber?: string;
   email?: string;
   phone?: string;
-  position?: string;
-  department?: string;
-  joinDate?: string;
+  alternativePhone?: string;
+  birthDate?: string;
+  birthPlace?: string;
+  gender?: string;
+  religion?: string;
+  maritalStatus?: string;
+  address?: string;
+  city?: string;
+  province?: string;
+  postalCode?: string;
+  emergencyContact?: string;
+  emergencyPhone?: string;
+  taxIdNumber?: string;
+  socialSecurityNumber?: string;
+  startDate?: string;
+  profilePicture?: string;
 }
 
 interface PreferencesData {
   emailNotifications?: boolean;
   pushNotifications?: boolean;
 }
+
+interface ChangeRequest {
+  id: string;
+  fields: Record<string, string>;
+  status: string;
+  requestedAt: string;
+  note?: string | null;
+}
+
+// Bidang dasar: diperbarui langsung. Bidang sensitif: butuh persetujuan HR (BR-02).
+const BASIC_FIELDS = [
+  { key: 'fullName', label: 'Nama Lengkap', type: 'text' },
+  { key: 'phone', label: 'Telepon', type: 'text' },
+  { key: 'alternativePhone', label: 'Telepon Alternatif', type: 'text' },
+  { key: 'birthDate', label: 'Tanggal Lahir', type: 'date' },
+  { key: 'birthPlace', label: 'Tempat Lahir', type: 'text' },
+  { key: 'religion', label: 'Agama', type: 'text' },
+  { key: 'address', label: 'Alamat', type: 'text' },
+  { key: 'city', label: 'Kota', type: 'text' },
+  { key: 'province', label: 'Provinsi', type: 'text' },
+  { key: 'postalCode', label: 'Kode Pos', type: 'text' },
+  { key: 'emergencyContact', label: 'Kontak Darurat', type: 'text' },
+  { key: 'emergencyPhone', label: 'Telepon Darurat', type: 'text' },
+] as const;
 
 function getInitials(name?: string) {
   if (!name) return '?';
@@ -51,6 +96,15 @@ export default function EssProfilePage() {
   const { data: rawProfile, isLoading: profileLoading, error: profileError, refetch: refetchProfile } = useEssProfile();
   const { data: rawPrefs, isLoading: prefsLoading, error: prefsError, refetch: refetchPrefs } = useEssPreferences();
   const updatePrefs = useUpdateEssPreferences();
+  const updateProfile = useUpdateEssProfile();
+  const { data: changeRequests = [] } = useOwnProfileChangeRequests();
+
+  // Riwayat jabatan terkini (posisi & departemen) untuk tampilan profil.
+  const { data: employments } = useQuery({
+    queryKey: ['ess', 'profile', 'employment'],
+    queryFn: () => api.get<any[]>('/ess/profile/employment'),
+  });
+  const latestEmployment = employments?.[0];
 
   const profile = rawProfile as ProfileData | undefined;
   const prefs = (rawPrefs ?? {}) as PreferencesData;
@@ -58,6 +112,13 @@ export default function EssProfilePage() {
   const [emailNotifications, setEmailNotifications] = useState<boolean>(false);
   const [pushNotifications, setPushNotifications] = useState<boolean>(false);
   const [saved, setSaved] = useState<boolean>(false);
+
+  // Mode edit profil mandiri (ESS).
+  const [editMode, setEditMode] = useState(false);
+  const [form, setForm] = useState<Record<string, string>>({});
+  const [sensitive, setSensitive] = useState<{ taxIdNumber?: string; socialSecurityNumber?: string }>({});
+  const [flash, setFlash] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     if (rawPrefs) {
@@ -79,14 +140,79 @@ export default function EssProfilePage() {
     }
   };
 
+  const startEdit = () => {
+    if (!profile) return;
+    const next: Record<string, string> = {};
+    for (const f of BASIC_FIELDS) {
+      const v = (profile as Record<string, unknown>)[f.key];
+      if (f.key === 'birthDate' && typeof v === 'string') {
+        next[f.key] = v.slice(0, 10);
+      } else {
+        next[f.key] = typeof v === 'string' ? v : '';
+      }
+    }
+    setForm(next);
+    setSensitive({});
+    setFormError(null);
+    setFlash(null);
+    setEditMode(true);
+  };
+
+  const cancelEdit = () => {
+    setEditMode(false);
+    setFormError(null);
+  };
+
+  const handleProfileSave = async () => {
+    setFormError(null);
+    const payload: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(form)) {
+      if (value !== '' && value != null) payload[key] = value;
+    }
+    if (sensitive.taxIdNumber?.trim()) payload.taxIdNumber = sensitive.taxIdNumber.trim();
+    if (sensitive.socialSecurityNumber?.trim()) {
+      payload.socialSecurityNumber = sensitive.socialSecurityNumber.trim();
+    }
+
+    if (Object.keys(payload).length === 0) {
+      setFormError('Tidak ada perubahan untuk disimpan.');
+      return;
+    }
+
+    try {
+      const res = await updateProfile.mutateAsync(payload);
+      await refetchProfile();
+      setEditMode(false);
+      setFlash(
+        res?.message ??
+          (res?.pendingSensitiveChanges
+            ? 'Data dasar diperbarui. Perubahan NPWP/BPJS menunggu persetujuan HR Admin.'
+            : 'Profil berhasil diperbarui.'),
+      );
+    } catch (e) {
+      setFormError(e instanceof Error ? e.message : 'Gagal memperbarui profil');
+    }
+  };
+
   const profileRows: { label: string; value?: string }[] = [
-    { label: 'NIK', value: profile?.nik ?? profile?.employeeId },
+    { label: 'NIK', value: profile?.idCardNumber },
     { label: 'Email', value: profile?.email },
     { label: 'Telepon', value: profile?.phone },
-    { label: 'Posisi', value: profile?.position },
-    { label: 'Departemen', value: profile?.department },
-    { label: 'Tanggal Bergabung', value: formatDate(profile?.joinDate) },
+    { label: 'Telepon Alternatif', value: profile?.alternativePhone },
+    { label: 'Tempat, Tanggal Lahir', value: [profile?.birthPlace, formatDate(profile?.birthDate)].filter(Boolean).join(', ') },
+    { label: 'Jenis Kelamin', value: profile?.gender === 'MALE' ? 'Laki-laki' : profile?.gender === 'FEMALE' ? 'Perempuan' : undefined },
+    { label: 'Agama', value: profile?.religion },
+    { label: 'Status Nikah', value: profile?.maritalStatus },
+    { label: 'Alamat', value: [profile?.address, profile?.city, profile?.province].filter(Boolean).join(', ') },
+    { label: 'Kode Pos', value: profile?.postalCode },
+    { label: 'Kontak Darurat', value: [profile?.emergencyContact, profile?.emergencyPhone].filter(Boolean).join(' — ') },
+    { label: 'NPWP', value: profile?.taxIdNumber },
+    { label: 'BPJS', value: profile?.socialSecurityNumber },
+    { label: 'Posisi', value: latestEmployment?.position?.name },
+    { label: 'Departemen', value: latestEmployment?.department?.name },
+    { label: 'Tanggal Bergabung', value: formatDate(profile?.startDate) },
   ];
+
 
   return (
     <div className="mx-auto max-w-md pb-20">
@@ -122,21 +248,175 @@ export default function EssProfilePage() {
                 </AvatarFallback>
               </Avatar>
               <h2 className="mt-3 text-xl font-bold">{profile?.fullName ?? 'Karyawan'}</h2>
-              <p className="text-sm text-muted-foreground">{profile?.employeeId ?? profile?.nik ?? '-'}</p>
+              <p className="text-sm text-muted-foreground">{profile?.employeeId ?? '-'}</p>
             </div>
           </Card>
 
+          {/* Flash message hasil simpan */}
+          {flash && (
+            <div className="mx-4 mb-2 rounded-md border border-green-200 bg-green-50 px-4 py-2 text-xs text-green-800 dark:border-green-900 dark:bg-green-950 dark:text-green-200">
+              {flash}
+            </div>
+          )}
+
           {/* Detail Card */}
           <div className="px-4 py-2">
-            <Card className="divide-y p-2">
-              {profileRows.map((row) => (
-                <div key={row.label} className="flex items-center justify-between px-2 py-3">
-                  <span className="text-sm text-muted-foreground">{row.label}</span>
-                  <span className="max-w-[60%] truncate text-sm font-medium text-right">{row.value ?? '-'}</span>
+            <Card className="p-4">
+              <div className="mb-2 flex items-center justify-between">
+                <h3 className="text-sm font-semibold">Data Profil</h3>
+                {!editMode ? (
+                  <Button size="sm" variant="outline" onClick={startEdit}>
+                    <Pencil className="mr-1 h-4 w-4" />
+                    Edit Profil
+                  </Button>
+                ) : (
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" onClick={cancelEdit} disabled={updateProfile.isPending}>
+                      <X className="mr-1 h-4 w-4" />
+                      Batal
+                    </Button>
+                    <Button size="sm" onClick={handleProfileSave} disabled={updateProfile.isPending}>
+                      <Check className="mr-1 h-4 w-4" />
+                      {updateProfile.isPending ? 'Menyimpan…' : 'Simpan'}
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              {formError && (
+                <p className="mb-2 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                  {formError}
+                </p>
+              )}
+
+              {!editMode ? (
+                <div className="divide-y">
+                  {profileRows.map((row) => (
+                    <div key={row.label} className="flex items-center justify-between px-1 py-3">
+                      <span className="text-sm text-muted-foreground">{row.label}</span>
+                      <span className="max-w-[60%] truncate text-sm font-medium text-right">{row.value ?? '-'}</span>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              ) : (
+                <div className="space-y-3">
+                  {BASIC_FIELDS.map((f) => (
+                    <div key={f.key} className="space-y-1">
+                      <Label htmlFor={f.key} className="text-xs text-muted-foreground">
+                        {f.label}
+                      </Label>
+                      <Input
+                        id={f.key}
+                        type={f.type}
+                        value={form[f.key] ?? ''}
+                        onChange={(e) => setForm((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                        className="h-9"
+                      />
+                    </div>
+                  ))}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="gender" className="text-xs text-muted-foreground">Jenis Kelamin</Label>
+                      <select
+                        id="gender"
+                        value={form.gender ?? ''}
+                        onChange={(e) => setForm((prev) => ({ ...prev, gender: e.target.value }))}
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                      >
+                        <option value="">—</option>
+                        <option value="MALE">Laki-laki</option>
+                        <option value="FEMALE">Perempuan</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="maritalStatus" className="text-xs text-muted-foreground">Status Nikah</Label>
+                      <select
+                        id="maritalStatus"
+                        value={form.maritalStatus ?? ''}
+                        onChange={(e) => setForm((prev) => ({ ...prev, maritalStatus: e.target.value }))}
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                      >
+                        <option value="">—</option>
+                        <option value="SINGLE">Single</option>
+                        <option value="MARRIED">Menikah</option>
+                        <option value="DIVORCED">Cerai</option>
+                        <option value="WIDOWED">Duda/Janda</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="rounded-md border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950">
+                    <p className="mb-2 text-xs font-medium text-amber-800 dark:text-amber-200">
+                      Data Sensitif — perubahan memerlukan persetujuan HR Admin
+                    </p>
+                    <div className="space-y-2">
+                      <div className="space-y-1">
+                        <Label htmlFor="taxIdNumber" className="text-xs text-muted-foreground">
+                          NPWP {profile?.taxIdNumber ? `(saat ini: ${profile.taxIdNumber})` : ''}
+                        </Label>
+                        <Input
+                          id="taxIdNumber"
+                          value={sensitive.taxIdNumber ?? ''}
+                          onChange={(e) => setSensitive((prev) => ({ ...prev, taxIdNumber: e.target.value }))}
+                          placeholder="Kosongkan bila tidak berubah"
+                          className="h-9"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="socialSecurityNumber" className="text-xs text-muted-foreground">
+                          BPJS {profile?.socialSecurityNumber ? `(saat ini: ${profile.socialSecurityNumber})` : ''}
+                        </Label>
+                        <Input
+                          id="socialSecurityNumber"
+                          value={sensitive.socialSecurityNumber ?? ''}
+                          onChange={(e) =>
+                            setSensitive((prev) => ({ ...prev, socialSecurityNumber: e.target.value }))
+                          }
+                          placeholder="Kosongkan bila tidak berubah"
+                          className="h-9"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </Card>
           </div>
+
+          {/* Status permintaan perubahan sensitif (BR-02) */}
+          {changeRequests.length > 0 && (
+            <div className="px-4 py-2">
+              <Card className="p-4">
+                <h3 className="mb-3 text-sm font-semibold">Riwayat Permintaan Perubahan</h3>
+                <div className="space-y-3">
+                  {changeRequests.slice(0, 5).map((cr) => (
+                    <div key={cr.id} className="flex items-start justify-between gap-2 text-sm">
+                      <div>
+                        <p className="text-xs text-muted-foreground">{formatDate(cr.requestedAt)}</p>
+                        {Object.entries(cr.fields ?? {}).map(([key, value]) => (
+                          <p key={key} className="text-xs">
+                            {key === 'taxIdNumber' ? 'NPWP' : key === 'socialSecurityNumber' ? 'BPJS' : key}:{' '}
+                            {String(value)}
+                          </p>
+                        ))}
+                        {cr.note && (
+                          <p className="mt-0.5 text-xs italic text-muted-foreground">Catatan HR: {cr.note}</p>
+                        )}
+                      </div>
+                      <Badge
+                        variant={
+                          cr.status === 'APPROVED' ? 'success' : cr.status === 'PENDING' ? 'warning' : 'secondary'
+                        }
+                        className="shrink-0 text-xs"
+                      >
+                        {cr.status === 'APPROVED' ? 'Disetujui' : cr.status === 'PENDING' ? 'Menunggu' : 'Ditolak'}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            </div>
+          )}
 
           {/* Preferences Card */}
           <div className="px-4 py-2">

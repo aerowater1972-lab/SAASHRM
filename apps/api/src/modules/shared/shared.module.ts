@@ -5,6 +5,7 @@ import { PgJobQueueService } from './events/pg-job-queue.service';
 import { OutboxService } from './events/outbox.service';
 import { JobHandlerRegistry, JobWorkerService, LoggingJobHandler, NotificationJobHandler } from './jobs';
 import { NotificationService } from './notification/notification.service';
+import { PushNotificationService } from './notification/push-notification.service';
 import { AuditEventConsumer } from './events/audit-event.consumer';
 
 @Global()
@@ -19,6 +20,7 @@ import { AuditEventConsumer } from './events/audit-event.consumer';
     LoggingJobHandler,
     NotificationJobHandler,
     NotificationService,
+    PushNotificationService,
     AuditEventConsumer,
   ],
   exports: [
@@ -28,6 +30,7 @@ import { AuditEventConsumer } from './events/audit-event.consumer';
     OutboxService,
     JobHandlerRegistry,
     NotificationService,
+    PushNotificationService,
   ],
 })
 export class SharedModule implements OnModuleInit {

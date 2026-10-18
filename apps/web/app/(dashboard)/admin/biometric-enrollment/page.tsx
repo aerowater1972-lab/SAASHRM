@@ -21,7 +21,11 @@ export default function BiometricEnrollmentPage() {
   const [selectedEmployee, setSelectedEmployee] = useState<{ id: string; name: string } | null>(null);
   const [type, setType] = useState<BiometricType>('FACE');
   const [faceOpen, setFaceOpen] = useState(false);
-  const [faceResult, setFaceResult] = useState<{ photo: string; embedding: number[] } | null>(null);
+  const [faceResult, setFaceResult] = useState<{
+    photo: string;
+    embedding: number[];
+    livenessToken?: string;
+  } | null>(null);
   const [fingerprintTemplate, setFingerprintTemplate] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -48,7 +52,11 @@ export default function BiometricEnrollmentPage() {
     }
   }, [employeeOptions, selectedEmployee]);
 
-  const handleFaceCapture = (result: { photo: string; embedding: number[] }) => {
+  const handleFaceCapture = (result: {
+    photo: string;
+    embedding: number[];
+    livenessToken?: string;
+  }) => {
     setFaceResult(result);
     setFaceOpen(false);
     setError(null);
@@ -78,7 +86,14 @@ export default function BiometricEnrollmentPage() {
     }
 
     enrollMutation.mutate(
-      { employeeId: selectedEmployee.id, type, reference, deviceId: 'admin-web' },
+      {
+        employeeId: selectedEmployee.id,
+        type,
+        reference,
+        deviceId: 'admin-web',
+        // Liveness token membuktikan wajah diambil live (anti foto/rekaman).
+        livenessToken: faceResult?.livenessToken,
+      },
       {
         onSuccess: () => {
           setFaceResult(null);
@@ -305,7 +320,14 @@ export default function BiometricEnrollmentPage() {
         </Card>
       )}
 
-      <FaceCapture open={faceOpen} onOpenChange={setFaceOpen} onCapture={handleFaceCapture} />
+      <FaceCapture
+        open={faceOpen}
+        onOpenChange={setFaceOpen}
+        onCapture={handleFaceCapture}
+        requireLiveness={type === 'FACE'}
+        facePurpose="ENROLL"
+        title="Ambil Wajah Karyawan"
+      />
     </div>
   );
 }

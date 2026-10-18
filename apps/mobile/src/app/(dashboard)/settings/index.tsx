@@ -37,9 +37,9 @@ export default function SettingsScreen() {
     setBiometricEnabled(isEnrolled);
   }, [checkEnrollmentStatus, isEnrolled]);
 
-  const handleFaceEnroll = async (embedding: number[], quality: number) => {
+  const handleFaceEnroll = async (embedding: number[], quality: number, livenessToken?: string) => {
     try {
-      await enrollFace(embedding, quality);
+      await enrollFace(embedding, quality, livenessToken);
       setBiometricEnabled(true);
       setShowFaceEnroll(false);
       Alert.alert('Berhasil', `Wajah berhasil didaftarkan (Kualitas: ${Math.round(quality * 100)}%)`);
@@ -349,10 +349,11 @@ export default function SettingsScreen() {
       <Modal visible={showFaceEnroll} animationType="slide" transparent={true}>
         <View style={styles.modalOverlay}>
           <FaceCapture
+            requireLiveness
             onCapture={handleFaceEnroll}
             onCancel={() => { setShowFaceEnroll(false); setEnrolling(false); }}
             title="Daftarkan Wajah"
-            subtitle="Arahkan wajah ke dalam frame untuk mendaftarkan biometrik"
+            subtitle="Selesaikan tantangan liveness, lalu arahkan wajah ke dalam frame untuk mendaftarkan biometrik"
           />
         </View>
       </Modal>

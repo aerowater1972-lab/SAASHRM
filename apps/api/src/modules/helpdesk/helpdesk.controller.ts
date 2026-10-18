@@ -30,7 +30,7 @@ import {
 @ApiTags('HR Helpdesk')
 @ApiBearerAuth()
 @UseGuards(AuthGuard, PermissionGuard)
-@Controller('helpdesk')
+@Controller('ess/helpdesk')
 export class HelpdeskController {
   constructor(private readonly helpdesk: HelpdeskTicketService) {}
 
@@ -179,10 +179,26 @@ export class HelpdeskController {
     return this.helpdesk.bulkAssign(req.user.tenantId, body.ids, body.assignedToId);
   }
 
+  // Alias path untuk konsistensi dengan mobile Talenta: /ess/helpdesk/bulk-assign
+  @Post('bulk-assign')
+  @Permissions('helpdesk:manage')
+  @ApiOperation({ summary: 'Bulk assign ticket ke assignee (alias mobile)' })
+  bulkAssignTicketsMobile(@Req() req: any, @Body() body: BulkAssignTicketsDto) {
+    return this.helpdesk.bulkAssign(req.user.tenantId, body.ids, body.assignedToId);
+  }
+
   @Post('tickets/bulk-status')
   @Permissions('helpdesk:manage')
   @ApiOperation({ summary: 'Bulk ubah status ticket (admin queue, HD-04)' })
   bulkUpdateStatus(@Req() req: any, @Body() body: BulkUpdateTicketStatusDto) {
+    return this.helpdesk.bulkUpdateStatus(req.user.tenantId, body.ids, body.status as any);
+  }
+
+  // Alias path untuk konsistensi dengan mobile Talenta: /ess/helpdesk/bulk-update-status
+  @Post('bulk-update-status')
+  @Permissions('helpdesk:manage')
+  @ApiOperation({ summary: 'Bulk ubah status ticket (alias mobile)' })
+  bulkUpdateStatusMobile(@Req() req: any, @Body() body: BulkUpdateTicketStatusDto) {
     return this.helpdesk.bulkUpdateStatus(req.user.tenantId, body.ids, body.status as any);
   }
 
@@ -303,4 +319,5 @@ export class HelpdeskController {
     return this.helpdesk.deleteKnowledgeBaseArticle(req.user.tenantId, id);
   }
 }
+
 

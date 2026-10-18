@@ -101,3 +101,99 @@ export async function createEligibilityRule(data: { benefitId: string; gradeId?:
 export async function deleteEligibilityRule(id: string): Promise<void> {
   return api.delete(`/benefits/eligibility-rules/${id}`);
 }
+
+// ---------------------------------------------------------------------------
+// Asset workflows — permintaan, mutasi, dan penghapusan aset
+// ---------------------------------------------------------------------------
+
+export interface AssetWorkflowListParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: string;
+}
+
+export interface AssetWorkflowPage<T> {
+  data: T[];
+  total: number;
+}
+
+/** Backend mengembalikan array polos (tanpa `page`) atau envelope `{ data, total }`. */
+function toWorkflowPage<T>(res: any): AssetWorkflowPage<T> {
+  if (Array.isArray(res)) return { data: res, total: res.length };
+  return { data: res?.data ?? [], total: res?.total ?? 0 };
+}
+
+export async function fetchAssetRequests(params?: AssetWorkflowListParams): Promise<AssetWorkflowPage<any>> {
+  return toWorkflowPage(await api.get<any>('/asset-requests', { params: params as Record<string, unknown> }));
+}
+
+export async function createAssetRequest(data: any): Promise<any> {
+  return api.post<any>('/asset-requests', data);
+}
+
+export async function approveAssetRequest(id: string): Promise<any> {
+  return api.post<any>(`/asset-requests/${id}/approve`, {});
+}
+
+export async function rejectAssetRequest(id: string): Promise<any> {
+  return api.post<any>(`/asset-requests/${id}/reject`, {});
+}
+
+export async function fulfillAssetRequest(id: string, data: { assetId: string; notes?: string }): Promise<any> {
+  return api.post<any>(`/asset-requests/${id}/fulfill`, data);
+}
+
+export async function cancelAssetRequest(id: string): Promise<any> {
+  return api.post<any>(`/asset-requests/${id}/cancel`, {});
+}
+
+export async function deleteAssetRequest(id: string): Promise<{ success: boolean; id: string }> {
+  return api.delete<{ success: boolean; id: string }>(`/asset-requests/${id}`);
+}
+
+export async function fetchAssetTransfers(params?: AssetWorkflowListParams): Promise<AssetWorkflowPage<any>> {
+  return toWorkflowPage(await api.get<any>('/asset-transfers', { params: params as Record<string, unknown> }));
+}
+
+export async function createAssetTransfer(data: any): Promise<any> {
+  return api.post<any>('/asset-transfers', data);
+}
+
+export async function approveAssetTransfer(id: string): Promise<any> {
+  return api.post<any>(`/asset-transfers/${id}/approve`, {});
+}
+
+export async function rejectAssetTransfer(id: string): Promise<any> {
+  return api.post<any>(`/asset-transfers/${id}/reject`, {});
+}
+
+export async function cancelAssetTransfer(id: string): Promise<any> {
+  return api.post<any>(`/asset-transfers/${id}/cancel`, {});
+}
+
+export async function fetchAssetDisposals(params?: AssetWorkflowListParams): Promise<AssetWorkflowPage<any>> {
+  return toWorkflowPage(await api.get<any>('/asset-disposals', { params: params as Record<string, unknown> }));
+}
+
+export async function createAssetDisposal(data: any): Promise<any> {
+  return api.post<any>('/asset-disposals', data);
+}
+
+export async function approveAssetDisposal(id: string): Promise<any> {
+  return api.post<any>(`/asset-disposals/${id}/approve`, {});
+}
+
+export async function rejectAssetDisposal(id: string): Promise<any> {
+  return api.post<any>(`/asset-disposals/${id}/reject`, {});
+}
+
+export async function cancelAssetDisposal(id: string): Promise<any> {
+  return api.post<any>(`/asset-disposals/${id}/cancel`, {});
+}
+
+/** Cari aset untuk pemilih (picker) — mis. hanya status AVAILABLE saat pemenuhan. */
+export async function searchAssets(params?: { q?: string; status?: string; limit?: number }): Promise<any[]> {
+  const res: any = await api.get('/assets', { params: params as Record<string, unknown> });
+  return Array.isArray(res) ? res : res?.data ?? [];
+}

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsNumber, IsOptional, IsString, IsLatitude, IsLongitude, IsDateString } from 'class-validator';
+import { IsEnum, IsNumber, IsOptional, IsString, IsLatitude, IsLongitude, IsDateString, MaxLength } from 'class-validator';
 export enum ClockInMethod {
   GPS = 'GPS',
   QR = 'QR',
@@ -40,6 +40,15 @@ export class ClockInDto {
   @IsOptional()
   @IsString()
   livenessToken?: string;
+  @ApiPropertyOptional({ description: 'QR attendance token (required when method=QR) — hasil scan QR kiosk' })
+  @IsOptional()
+  @IsString()
+  qrToken?: string;
+  @ApiPropertyOptional({ description: 'SSID WiFi jaringan kantor tempat clock-in (opsional, untuk validasi restriksi jaringan)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  wifiSsid?: string;
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

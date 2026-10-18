@@ -3,12 +3,18 @@ import {
   Get,
   Post,
   Put,
+  Delete,
   Body,
   Param,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
+  Res,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes, ApiQuery, ApiBody } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
 import { TenantId } from '@common/decorators/tenant.decorator';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Permissions } from '@common/decorators/permissions.decorator';
@@ -19,6 +25,13 @@ import { CreateLeaveTypeDto } from '../dto/create-leave-type.dto';
 import { CreateLeaveRequestDto } from '../dto/create-leave-request.dto';
 import { LeaveFilterDto } from '../dto/leave-filter.dto';
 import { ApplyCarryForwardDto } from '../dto/apply-carry-forward.dto';
+import { AdjustLeaveBalanceDto } from '../dto/adjust-leave-balance.dto';
+import { CreateLeaveApprovalLevelDto } from '../dto/leave-approval-level.dto';
+import { BulkApproveLeaveDto } from '../dto/bulk-approve-leave.dto';
+import { CreateLeaveOnBehalfDto } from '../dto/create-leave-on-behalf.dto';
+import { CreateLeaveDelegationDto } from '../dto/create-leave-delegation.dto';
+import { ConvertOvertimeToLeaveDto } from '../dto/convert-overtime-to-leave.dto';
+import { EncashLeaveBalanceDto } from '../dto/encash-leave-balance.dto';
 
 @ApiTags('Leave Management')
 @ApiBearerAuth()
@@ -76,6 +89,20 @@ export class LeaveController {
     return this.leaveService.applyCarryForward(tenantId, dto.fromYear, dto.toYear);
   }
 
+  @Post('balances/expire-carry-forward')
+  @Permissions('leave-balances:update')
+  @ApiOperation({ summary: 'P1(f): eksekusi kedaluwarsa carry-forward sesuai kebijakan carryForwardExpiry tiap jenis (manual trigger cron)' })
+  expireCarryForward(@TenantId() tenantId: string) {
+    return this.leaveService.expireCarryForward(tenantId);
+  }
+
+  @Post('balances/adjust')
+  @Permissions('leave-balances:update')
+  @ApiOperation({ summary: 'P1(h): Time Off Transaction — penyesuaian saldo cuti per karyawan (delta signed pada totalEntitled)' })
+  adjustBalance(@TenantId() tenantId: string, @Body() dto: AdjustLeaveBalanceDto) {
+    return this.leaveService.adjustLeaveBalance(tenantId, dto);
+  }
+
   @Post('balances/accrue-annual')
   @Permissions('leave-balances:update')
   @ApiOperation({ summary: 'Berikan jatah 12 hari pada yang >= 12 bulan masa kerja dan belum punya saldo (manual trigger cron)' })
@@ -115,6 +142,17 @@ export class LeaveController {
     @Body() dto: CreateLeaveRequestDto,
   ) {
     return this.leaveService.createLeaveRequest(tenantId, employeeId, dto);
+  }
+
+  // P0-b: upload lampiran pendukung (surat dokter dsb.) sebelum submit —
+  // hasilnya berupa data URL yang dikirim sebagai `documentUrl` pada create.
+  @Post('leave-requests/document')
+  @Permissions('leave-requests:create', 'ess:leave:create')
+  @ApiOperation({ summary: 'Upload lampiran pengajuan cuti (PDF/JPG/PNG/WEBP, maks 5MB)' })
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('file'))
+  uploadLeaveDocument(@UploadedFile() file?: Express.Multer.File) {
+    return this.leaveService.saveLeaveDocument(file);
   }
 
   @Get('leave-requests')
@@ -157,6 +195,79 @@ export class LeaveController {
   ) {
     return this.leaveService.approveRequest(tenantId, id, approverId, notes);
   }
+  // ===================== P1(d): Multi-level approval =====================
+
+  @Get('approval-levels')
+  @Permissions('leave-requests:read')
+  @ApiOperation({ summary: 'P1(d): daftar jenjang approval (Manager -> Director -> ...)' })
+  listApprovalLevels(@TenantId() tenantId: string) {
+    return this.leaveService.listApprovalLevels(tenantId);
+  }
+
+  @Post('approval-levels')
+  @Permissions('leave-types:create')
+  @ApiOperation({ summary: 'P1(d): definisikan satu jenjang approval' })
+  createApprovalLevel(@TenantId() tenantId: string, @Body() dto: CreateLeaveApprovalLevelDto) {
+    return this.leaveService.createApprovalLevel(tenantId, dto);
+  }
+
+  @Delete('approval-levels/:levelId')
+  @Permissions('leave-types:create')
+  @ApiOperation({ summary: 'P1(d): hapus jenjang approval' })
+  deleteApprovalLevel(@TenantId() tenantId: string, @Param('levelId') levelId: string) {
+    return this.leaveService.deleteApprovalLevel(tenantId, levelId);
+  }
+
+  @Get('leave-requests/:id/approval-progress')
+  @Permissions('leave-requests:read')
+  @ApiOperation({ summary: 'P1(d): progres approval berjenjang sebuah pengajuan' })
+  getApprovalProgress(@TenantId() tenantId: string, @Param('id') id: string) {
+    return this.leaveService.getApprovalProgress(tenantId, id);
+  }
+
+  @Post('leave-requests/:id/approval-levels/:levelId/approve')
+  @Permissions('leave-requests:approve')
+  @ApiOperation({ summary: 'P1(d): setujui satu jenjang approval' })
+  @ApiQuery({ name: 'note', required: false })
+  approveLevel(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Param('levelId') levelId: string,
+    @CurrentUser('sub') approverId: string,
+    @Query('note') note?: string,
+  ) {
+    return this.leaveService.decideApprovalLevel(tenantId, id, levelId, approverId, 'approve', note);
+  }
+
+  @Post('leave-requests/:id/approval-levels/:levelId/reject')
+  @Permissions('leave-requests:approve')
+  @ApiOperation({ summary: 'P1(d): tolak satu jenjang approval (menggagalkan pengajuan)' })
+  @ApiQuery({ name: 'note', required: false })
+  rejectLevel(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Param('levelId') levelId: string,
+    @CurrentUser('sub') approverId: string,
+    @Query('note') note?: string,
+  ) {
+    return this.leaveService.decideApprovalLevel(tenantId, id, levelId, approverId, 'reject', note);
+  }
+
+  @Post('leave-requests/:id/approval-levels/:levelId/skip')
+  @Permissions('leave-requests:approve')
+  @ApiOperation({ summary: 'P1(d): lewati satu jenjang approval (skip)' })
+  @ApiQuery({ name: 'note', required: false })
+  skipLevel(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Param('levelId') levelId: string,
+    @CurrentUser('sub') approverId: string,
+    @Query('note') note?: string,
+  ) {
+    return this.leaveService.decideApprovalLevel(tenantId, id, levelId, approverId, 'skip', note);
+  }
+
+
 
   @Post('leave-requests/:id/escalate')
   @Permissions('leave-requests:approve')
@@ -190,6 +301,114 @@ export class LeaveController {
     @CurrentUser('sub') approverId: string,
   ) {
     return this.leaveService.getPendingApprovals(tenantId, approverId);
+  }
+
+  // ==========================================================================
+  // P2 ENDPOINTS — bulk approve, export CSV, on-behalf, delegasi, encashment,
+  // konversi lembur, kalender perusahaan, assignment department.
+  // ==========================================================================
+
+  @Post('leave-requests/bulk-approve')
+  @Permissions('leave-requests:approve')
+  @ApiOperation({ summary: 'P2(i): setujui banyak pengajuan cuti sekaligus' })
+  bulkApprove(
+    @TenantId() tenantId: string,
+    @CurrentUser('sub') approverId: string,
+    @Body() dto: BulkApproveLeaveDto,
+  ) {
+    return this.leaveService.bulkApproveRequests(tenantId, dto.ids, approverId, dto.notes);
+  }
+
+  @Get('leave-requests/export')
+  @Permissions('leave-requests:read')
+  @ApiOperation({ summary: 'P2(j): export daftar pengajuan cuti ke CSV' })
+  async exportCsv(
+    @TenantId() tenantId: string,
+    @Query() filters: LeaveFilterDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const csv = await this.leaveService.exportRequestsCsv(tenantId, filters);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="leave-requests-${new Date().toISOString().slice(0, 10)}.csv"`);
+    return csv;
+  }
+
+  @Post('leave-requests/on-behalf')
+  @Permissions('leave-balances:update')
+  @ApiOperation({ summary: 'P2(k): HR mengajukan cuti atas nama karyawan' })
+  createOnBehalf(@TenantId() tenantId: string, @Body() dto: CreateLeaveOnBehalfDto) {
+    return this.leaveService.createLeaveOnBehalf(tenantId, dto);
+  }
+
+  @Post('leave-approvals/delegations')
+  @Permissions('leave-requests:approve')
+  @ApiOperation({ summary: 'P2(l): buat delegasi approval cuti (atasan cuti -> delegate)' })
+  createDelegation(@TenantId() tenantId: string, @Body() dto: CreateLeaveDelegationDto) {
+    return this.leaveService.createDelegation(tenantId, dto);
+  }
+
+  @Get('leave-approvals/delegations')
+  @Permissions('leave-requests:read')
+  @ApiOperation({ summary: 'P2(l): daftar delegasi approval' })
+  @ApiQuery({ name: 'delegateId', required: false })
+  findDelegations(
+    @TenantId() tenantId: string,
+    @Query('delegateId') delegateId?: string,
+  ) {
+    return this.leaveService.findDelegations(tenantId, delegateId);
+  }
+
+  @Delete('leave-approvals/delegations/:id')
+  @Permissions('leave-requests:approve')
+  @ApiOperation({ summary: 'P2(l): cabut delegasi approval' })
+  revokeDelegation(@TenantId() tenantId: string, @Param('id') id: string) {
+    return this.leaveService.revokeDelegation(tenantId, id);
+  }
+
+  @Post('balances/encash')
+  @Permissions('leave-balances:update')
+  @ApiOperation({ summary: 'P2(m): encashment sisa saldo cuti menjadi tunjangan (resign)' })
+  encashBalance(@TenantId() tenantId: string, @Body() dto: EncashLeaveBalanceDto) {
+    return this.leaveService.encashLeaveBalance(tenantId, dto);
+  }
+
+  @Post('balances/convert-overtime')
+  @Permissions('leave-balances:update')
+  @ApiOperation({ summary: 'P2(q): konversi menit lembur terbayar menjadi hari cuti (time off in lieu)' })
+  convertOvertime(@TenantId() tenantId: string, @Body() dto: ConvertOvertimeToLeaveDto) {
+    return this.leaveService.convertOvertimeToLeave(tenantId, dto);
+  }
+
+  @Get('company-calendar')
+  @Permissions('leave-requests:read')
+  @ApiOperation({ summary: 'P2(n): kalender cuti perusahaan (seluruh department, untuk HR)' })
+  @ApiQuery({ name: 'startDate', required: false })
+  @ApiQuery({ name: 'endDate', required: false })
+  getCompanyCalendar(
+    @TenantId() tenantId: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.leaveService.getCompanyCalendar(tenantId, startDate, endDate);
+  }
+
+  @Get('leave-types/:id/assignments')
+  @Permissions('leave-types:read')
+  @ApiOperation({ summary: 'P2(p): daftar department yang boleh mengajukan jenis cuti ini' })
+  getAssignments(@TenantId() tenantId: string, @Param('id') id: string) {
+    return this.leaveService.findLeaveTypeAssignments(tenantId, id);
+  }
+
+  @Put('leave-types/:id/assignments')
+  @Permissions('leave-types:update')
+  @ApiOperation({ summary: 'P2(p): set daftar department untuk jenis cuti (replace; kosongkan = global)' })
+  @ApiBody({ type: [String] })
+  setAssignments(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Body() body: { departmentIds: string[] },
+  ) {
+    return this.leaveService.setLeaveTypeAssignments(tenantId, id, body.departmentIds ?? []);
   }
 
   @Get('team-calendar')

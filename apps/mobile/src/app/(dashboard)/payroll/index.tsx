@@ -15,8 +15,9 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from '@/store/authStore';
-import { employeeApi } from '@/lib/api';
+import { employeeApi, api } from '@/lib/api';
 import styles from './PayrollScreen.style';
+import { colors } from '@/lib/theme';
 import { Payslip } from '@/types/api';
 
 export default function PayrollScreen() {
@@ -49,16 +50,30 @@ export default function PayrollScreen() {
     loadPayslips();
   }, [loadPayslips]);
 
-  const handleDownload = async (payslip: Payslip) => {
-    if (!payslip.pdfUrl) {
-      Alert.alert('Info', 'PDF belum tersedia untuk slip gaji ini');
-      return;
+  const acknowledgePayslip = async (payslip: Payslip) => {
+    try {
+      await api.post(`/ess/payslips/${payslip.id}/acknowledge`);
+      setPayslips((prev) =>
+        prev.map((p) => (p.id === payslip.id ? { ...p, status: 'ACKNOWLEDGED' } : p)),
+      );
+      Alert.alert('Berhasil', 'Slip gaji ditandai sudah dibaca');
+    } catch (error: any) {
+      Alert.alert('Gagal', error.message || 'Gagal menandai slip gaji');
     }
+  };
 
+  const handleDownload = async (payslip: Payslip) => {
     setDownloading(payslip.id);
     try {
-      // In production, use expo-file-system to download
-      Alert.alert('Berhasil', 'Slip gaji berhasil diunduh');
+      // GAP-3: unduh PDF nyata via endpoint ESS ber-password, bukan alert palsu.
+      const res: any = await api.get(`/ess/payslips/${payslip.id}/pdf-with-password`);
+      if (res?.pdfUrl || res?.url) {
+        Alert.alert('Berhasil', `PDF siap: ${res.pdfUrl || res.url}`);
+      } else if (res?.pdfBase64) {
+        Alert.alert('Berhasil', 'PDF slip gaji berhasil diambil (base64)');
+      } else {
+        Alert.alert('Info', 'PDF belum tersedia untuk slip gaji ini');
+      }
     } catch {
       Alert.alert('Gagal', 'Gagal mengunduh slip gaji');
     } finally {
@@ -96,7 +111,7 @@ export default function PayrollScreen() {
     return (
       <View style={styles.container}>
         <View style={styles.noAccess}>
-          <Ionicons name="lock-closed" size={64} color={styles.textSecondary} />
+          <Ionicons name="lock-closed" size={64} color={colors.textSecondary} />
           <Text style={styles.noAccessTitle}>Akses Terbatas</Text>
           <Text style={styles.noAccessText}>
             Anda tidak memiliki izin untuk mengakses data payroll.
@@ -111,7 +126,7 @@ export default function PayrollScreen() {
     <ScrollView
       style={styles.container}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={loadPayslips} colors={[styles.primary]} />
+        <RefreshControl refreshing={refreshing} onRefresh={loadPayslips} colors={[colors.primary]} />
       }
       showsVerticalScrollIndicator={false}
     >
@@ -121,7 +136,7 @@ export default function PayrollScreen() {
           <Text style={styles.yearLabel}>Periode</Text>
           <View style={styles.yearValue}>
             <Text style={styles.yearText}>{selectedYear}</Text>
-            <Ionicons name="chevron-down" size={20} color={styles.textSecondary} />
+            <Ionicons name="chevron-down" size={20} color={colors.textSecondary} />
           </View>
         </TouchableOpacity>
       </View>
@@ -164,7 +179,7 @@ export default function PayrollScreen() {
         </View>
         {loading ? (
           <View style={styles.loading}>
-            <ActivityIndicator color={styles.primary} />
+            <ActivityIndicator color={colors.primary} />
             <Text style={styles.loadingText}>Memuat slip gaji...</Text>
           </View>
         ) : payslips.length > 0 ? (
@@ -212,20 +227,30 @@ export default function PayrollScreen() {
                 <TouchableOpacity
                   style={styles.actionButton}
                   onPress={() => handleDownload(payslip)}
-                  disabled={!!downloading || !payslip.pdfUrl}
+                  disabled={!!downloading}
                   activeOpacity={0.8}
                 >
-                  <Ionicons name={downloading === payslip.id ? 'cloud-download' : 'download'} size={20} color={styles.primary} />
+                  <Ionicons name={downloading === payslip.id ? 'cloud-download' : 'download'} size={20} color={colors.primary} />
                   <Text style={styles.actionButtonText}>
                     {downloading === payslip.id ? 'Mengunduh...' : 'Unduh PDF'}
                   </Text>
                 </TouchableOpacity>
+                {payslip.status !== 'ACKNOWLEDGED' && (
+                  <TouchableOpacity
+                    style={styles.actionButton}
+                    onPress={() => acknowledgePayslip(payslip)}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="checkmark-circle-outline" size={20} color={colors.primary} />
+                    <Text style={styles.actionButtonText}>Tandai Dibaca</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             </TouchableOpacity>
           ))
         ) : (
           <View style={styles.emptyState}>
-            <Ionicons name="document-text" size={48} color={styles.textSecondary} />
+            <Ionicons name="document-text" size={48} color={colors.textSecondary} />
             <Text style={styles.emptyTitle}>Belum Ada Slip Gaji</Text>
             <Text style={styles.emptyText}>
               Slip gaji untuk periode {selectedYear} belum tersedia.
@@ -241,7 +266,7 @@ export default function PayrollScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Pilih Tahun</Text>
               <TouchableOpacity onPress={() => setShowYearPicker(false)}>
-                <Ionicons name="close" size={24} color={styles.textSecondary} />
+                <Ionicons name="close" size={24} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
             <ScrollView style={styles.yearList}>

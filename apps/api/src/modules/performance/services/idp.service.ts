@@ -35,10 +35,16 @@ export class IDPService {
         title: dto.title,
         description: dto.description ?? null,
         skillsGap: dto.skillsGap ?? null,
-        objectives: dto.objectives ?? null,
         status: dto.status ?? IDPStatus.DRAFT,
+        // Model objectives & endDate non-nullable di schema — isi default
+        // ketika DTO tidak mengirim nilai ('[]' = JSON array kosong; endDate = startDate).
+        objectives: dto.objectives ?? '[]',
         startDate: dto.startDate ? new Date(dto.startDate) : new Date(),
-        endDate: dto.endDate ? new Date(dto.endDate) : null,
+        endDate: dto.endDate
+          ? new Date(dto.endDate)
+          : dto.startDate
+            ? new Date(dto.startDate)
+            : new Date(),
         activities:
           dto.activities?.length
             ? {
@@ -124,12 +130,12 @@ export class IDPService {
       data.description = dto.description ?? null;
     if (dto.skillsGap !== undefined) data.skillsGap = dto.skillsGap ?? null;
     if (dto.objectives !== undefined)
-      data.objectives = dto.objectives ?? null;
+      data.objectives = dto.objectives ?? '[]'; // objectives non-nullable di schema
     if (dto.status !== undefined) data.status = dto.status;
     if (dto.startDate !== undefined)
       data.startDate = new Date(dto.startDate);
     if (dto.endDate !== undefined)
-      data.endDate = dto.endDate ? new Date(dto.endDate) : null;
+      data.endDate = dto.endDate ? new Date(dto.endDate) : new Date(); // endDate non-nullable di schema
 
     return this.prisma.individualDevelopmentPlan.update({
       where: { id },

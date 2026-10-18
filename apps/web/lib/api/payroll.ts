@@ -148,6 +148,10 @@ export async function generatePayslipPdf(id: string): Promise<Record<string, unk
   return api.get<Record<string, unknown>>(`/payroll/payslips/${id}/pdf`);
 }
 
+export async function generatePayslipPdfWithPassword(id: string, password?: string): Promise<Record<string, unknown>> {
+  return api.get<Record<string, unknown>>(`/payroll/payslips/${id}/pdf-with-password`, { params: { password } as Record<string, unknown> });
+}
+
 export async function acknowledgePayslip(id: string, employeeId?: string): Promise<Payslip> {
   return api.put<Payslip>(`/payroll/payslips/${id}/acknowledge`, undefined, { params: { employeeId } as Record<string, unknown> });
 }

@@ -4,6 +4,7 @@ import { useEffect, useCallback, useState } from 'react';
 import {
   View,
   Text,
+  TextInput,
   TouchableOpacity,
   ScrollView,
   RefreshControl,
@@ -16,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from '@/store/authStore';
 import { useAttendanceStore } from '@/store/attendanceStore';
 import styles from './OvertimeScreen.style';
+import { colors } from '@/lib/theme';
 import { OvertimeRequest } from '@/types/api';
 
 export default function OvertimeScreen() {
@@ -34,6 +36,25 @@ export default function OvertimeScreen() {
   const [endTime, setEndTime] = useState('');
   const [reason, setReason] = useState('');
   const [creating, setCreating] = useState(false);
+  const [dateError, setDateError] = useState('');
+  const [timeError, setTimeError] = useState('');
+
+  // GAP-1: statistik dihitung dari data nyata (sebelumnya hardcode 12 / Rp1,2jt / 3).
+  const pendingCount = overtimeRequests.filter((r) => r.status === 'PENDING').length;
+  const monthKey = new Date().toISOString().slice(0, 7);
+  const monthRequests = overtimeRequests.filter(
+    (r) => typeof r.date === 'string' && r.date.slice(0, 7) === monthKey && r.status === 'APPROVED',
+  );
+  const monthMinutes = monthRequests.reduce((sum, r) => {
+    const [sh, sm] = String(r.startTime).split(':').map(Number);
+    const [eh, em] = String(r.endTime).split(':').map(Number);
+    const diff = eh * 60 + em - (sh * 60 + sm);
+    return sum + (diff > 0 ? diff : 0);
+  }, 0);
+  const monthHoursLabel = `${Math.floor(monthMinutes / 60)} jam${monthMinutes % 60 > 0 ? ` ${monthMinutes % 60} mnt` : ''}`;
+
+  const isValidDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(new Date(v).getTime());
+  const isValidTime = (v: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 
   const loadData = useCallback(async () => {
     await fetchOvertimeRequests();
@@ -49,6 +70,25 @@ export default function OvertimeScreen() {
       Alert.alert('Error', 'Semua field harus diisi');
       return;
     }
+    if (!isValidDate(selectedDate)) {
+      setDateError('Format tanggal harus YYYY-MM-DD');
+      Alert.alert('Error', 'Format tanggal harus YYYY-MM-DD (contoh 2026-10-20)');
+      return;
+    }
+    if (!isValidTime(startTime) || !isValidTime(endTime)) {
+      setTimeError('Format jam harus HH:MM 24-jam');
+      Alert.alert('Error', 'Format jam harus HH:MM 24-jam (contoh 18:00)');
+      return;
+    }
+    const [sh, sm] = startTime.split(':').map(Number);
+    const [eh, em] = endTime.split(':').map(Number);
+    if (eh * 60 + em <= sh * 60 + sm) {
+      setTimeError('Jam selesai harus setelah jam mulai');
+      Alert.alert('Error', 'Jam selesai harus setelah jam mulai');
+      return;
+    }
+    setDateError('');
+    setTimeError('');
 
     setCreating(true);
     try {
@@ -109,30 +149,30 @@ export default function OvertimeScreen() {
     <ScrollView
       style={styles.container}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={loadData} colors={[styles.primary]} />
+        <RefreshControl refreshing={refreshing} onRefresh={loadData} colors={[colors.primary]} />
       }
       showsVerticalScrollIndicator={false}
     >
-      {/* Summary Stats */}
+      {/* Summary Stats — dihitung dari data nyata */}
       <View style={styles.summarySection}>
         <View style={styles.statCard}>
-          <View style={styles.statIcon}><Ionicons name="time" size={24} color={styles.primary} /></View>
+          <View style={styles.statIcon}><Ionicons name="time" size={24} color={colors.primary} /></View>
           <View>
-            <Text style={styles.statValue}>12</Text>
-            <Text style={styles.statLabel}>Jam Lembur Bulan Ini</Text>
+            <Text style={styles.statValue}>{monthHoursLabel}</Text>
+            <Text style={styles.statLabel}>Lembur Disetujui Bulan Ini</Text>
           </View>
         </View>
         <View style={styles.statCard}>
-          <View style={styles.statIcon}><Ionicons name="cash" size={24} color={styles.success} /></View>
+          <View style={styles.statIcon}><Ionicons name="list" size={24} color={colors.success} /></View>
           <View>
-            <Text style={styles.statValue}>Rp 1.200.000</Text>
-            <Text style={styles.statLabel}>Estimasi Honorarium</Text>
+            <Text style={styles.statValue}>{monthRequests.length}</Text>
+            <Text style={styles.statLabel}>Pengajuan Disetujui Bulan Ini</Text>
           </View>
         </View>
         <View style={styles.statCard}>
-          <View style={styles.statIcon}><Ionicons name="checkmark-circle" size={24} color={styles.warning} /></View>
+          <View style={styles.statIcon}><Ionicons name="checkmark-circle" size={24} color={colors.warning} /></View>
           <View>
-            <Text style={styles.statValue}>3</Text>
+            <Text style={styles.statValue}>{pendingCount}</Text>
             <Text style={styles.statLabel}>Menunggu Persetujuan</Text>
           </View>
         </View>
@@ -145,7 +185,7 @@ export default function OvertimeScreen() {
           onPress={() => setShowCreateModal(true)}
           activeOpacity={0.8}
         >
-          <Ionicons name="add-circle" size={28} color={styles.primary} />
+          <Ionicons name="add-circle" size={28} color={colors.primary} />
           <Text style={styles.actionText}>Ajukan Lembur</Text>
         </TouchableOpacity>
 
@@ -154,7 +194,7 @@ export default function OvertimeScreen() {
           onPress={() => router.push('/(dashboard)/overtime/history')}
           activeOpacity={0.8}
         >
-          <Ionicons name="list" size={28} color={styles.primary} />
+          <Ionicons name="list" size={28} color={colors.primary} />
           <Text style={styles.actionText}>Riwayat Lengkap</Text>
         </TouchableOpacity>
       </View>
@@ -177,7 +217,7 @@ export default function OvertimeScreen() {
             >
               <View style={styles.requestLeft}>
                 <View style={styles.requestTypeIcon}>
-                  <Ionicons name="time" size={20} color={styles.primary} />
+                  <Ionicons name="time" size={20} color={colors.primary} />
                 </View>
                 <View>
                   <Text style={styles.requestType}>{formatDate(request.date)}</Text>
@@ -195,13 +235,13 @@ export default function OvertimeScreen() {
                      request.status === 'REJECTED' ? 'Ditolak' : 'Dibatalkan'}
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={20} color={styles.textSecondary} />
+                <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
               </View>
             </TouchableOpacity>
           ))
         ) : (
           <View style={styles.emptyRequests}>
-            <Ionicons name="time" size={48} color={styles.textSecondary} />
+            <Ionicons name="time" size={48} color={colors.textSecondary} />
             <Text style={styles.emptyText}>Belum ada pengajuan lembur</Text>
             <TouchableOpacity style={styles.emptyAction} onPress={() => setShowCreateModal(true)}>
               <Text style={styles.emptyActionText}>Ajukan Lembur Pertama</Text>
@@ -217,47 +257,46 @@ export default function OvertimeScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Ajukan Lembur</Text>
               <TouchableOpacity onPress={() => setShowCreateModal(false)}>
-                <Ionicons name="close" size={24} color={styles.textSecondary} />
+                <Ionicons name="close" size={24} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
             <View style={styles.modalBody}>
               <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>Tanggal *</Text>
-                <TouchableOpacity
-                  style={styles.dateButton}
-                  onPress={() => {}}
-                >
-                  <Text style={styles.dateButtonText}>
-                    {selectedDate ? formatDate(selectedDate) : 'Pilih tanggal'}
-                  </Text>
-                </TouchableOpacity>
+                <Text style={styles.formLabel}>Tanggal * (YYYY-MM-DD)</Text>
+                <TextInput
+                  style={styles.textArea}
+                  placeholder="2026-10-20"
+                  value={selectedDate}
+                  onChangeText={(v) => { setSelectedDate(v); setDateError(''); }}
+                  testID="overtime-date-input"
+                />
+                {dateError ? <Text style={{ color: '#dc2626', fontSize: 12, marginTop: 4 }}>{dateError}</Text> : null}
               </View>
 
               <View style={styles.formRow}>
                 <View style={styles.formGroup}>
-                  <Text style={styles.formLabel}>Jam Mulai *</Text>
-                  <TouchableOpacity
-                    style={styles.timeButton}
-                    onPress={() => {}}
-                  >
-                    <Text style={styles.timeButtonText}>
-                      {startTime ? formatTime(startTime) : 'Pilih jam'}
-                    </Text>
-                  </TouchableOpacity>
+                  <Text style={styles.formLabel}>Jam Mulai * (HH:MM)</Text>
+                  <TextInput
+                    style={styles.textArea}
+                    placeholder="18:00"
+                    value={startTime}
+                    onChangeText={(v) => { setStartTime(v); setTimeError(''); }}
+                    testID="overtime-start-input"
+                  />
                 </View>
                 <View style={styles.formGroup}>
-                  <Text style={styles.formLabel}>Jam Selesai *</Text>
-                  <TouchableOpacity
-                    style={styles.timeButton}
-                    onPress={() => {}}
-                  >
-                    <Text style={styles.timeButtonText}>
-                      {endTime ? formatTime(endTime) : 'Pilih jam'}
-                    </Text>
-                  </TouchableOpacity>
+                  <Text style={styles.formLabel}>Jam Selesai * (HH:MM)</Text>
+                  <TextInput
+                    style={styles.textArea}
+                    placeholder="21:00"
+                    value={endTime}
+                    onChangeText={(v) => { setEndTime(v); setTimeError(''); }}
+                    testID="overtime-end-input"
+                  />
                 </View>
               </View>
+              {timeError ? <Text style={{ color: '#dc2626', fontSize: 12, marginBottom: 12 }}>{timeError}</Text> : null}
 
               <View style={styles.hoursPreview}>
                 <Text style={styles.hoursLabel}>Total Jam:</Text>
@@ -268,13 +307,14 @@ export default function OvertimeScreen() {
 
               <View style={styles.formGroup}>
                 <Text style={styles.formLabel}>Alasan *</Text>
-                <Text
+                <TextInput
                   style={styles.textArea}
                   placeholder="Jelaskan alasan lembur (mis: deadline project, meeting client, dll)..."
                   value={reason}
                   onChangeText={setReason}
                   multiline
                   numberOfLines={4}
+                  testID="overtime-reason-input"
                 />
               </View>
             </View>

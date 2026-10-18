@@ -12,3 +12,10 @@ export class ShiftSwapDto {
   @IsString()
   reason?: string;
 }
+
+export class PublishRosterDto {
+  @ApiPropertyOptional({ description: 'Kirim notifikasi ke semua karyawan yang terjadwal' })
+  @IsOptional()
+  notifyEmployees?: boolean;
+}
+

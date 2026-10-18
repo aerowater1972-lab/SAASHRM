@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useTeamCalendar } from '@/lib/hooks/leave';
+import { useTeamCalendar, useCompanyCalendar } from '@/lib/hooks/leave';
+import { hasPermission } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -19,10 +20,17 @@ export default function TeamCalendarPage() {
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth());
+  // P2(n): scope kalender — tim (default) atau perusahaan (HR, permission read).
+  const [scope, setScope] = useState<'team' | 'company'>('team');
+  const canCompany = hasPermission('leave-requests:read');
 
   const monthStart = new Date(year, month, 1);
   const monthEnd = new Date(year, month + 1, 0);
-  const { data, isLoading, error, refetch } = useTeamCalendar(toISODate(monthStart), toISODate(monthEnd));
+  const teamCal = useTeamCalendar(scope === 'team' ? toISODate(monthStart) : undefined, scope === 'team' ? toISODate(monthEnd) : undefined);
+  const companyCal = useCompanyCalendar(scope === 'company' ? toISODate(monthStart) : undefined, scope === 'company' ? toISODate(monthEnd) : undefined);
+  const { isLoading, refetch } = scope === 'company' ? companyCal : teamCal;
+  const data = scope === 'company' ? companyCal.data : teamCal.data;
+  const error = scope === 'company' ? companyCal.error : teamCal.error;
 
   const cells = useMemo(() => {
     const daysInMonth = monthEnd.getDate();
@@ -66,10 +74,25 @@ export default function TeamCalendarPage() {
       <div className="flex items-center gap-2">
         <Link href="/leaves"><Button variant="ghost" size="icon" aria-label="Kembali"><ArrowLeft className="h-5 w-5" /></Button></Link>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Kalender Tim</h1>
-          <p className="text-sm text-muted-foreground">Cuti disetujui se-tim berdampingan dengan hari libur</p>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {scope === 'company' ? 'Kalender Perusahaan' : 'Kalender Tim'}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {scope === 'company'
+              ? 'Cuti disetujui seluruh perusahaan berdampingan dengan hari libur'
+              : 'Cuti disetujui se-tim berdampingan dengan hari libur'}
+          </p>
         </div>
         <div className="ml-auto flex items-center gap-2">
+          {canCompany && (
+            <Button
+              variant={scope === 'company' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setScope(scope === 'company' ? 'team' : 'company')}
+            >
+              {scope === 'company' ? 'Lihat Tim' : 'Lihat Perusahaan'}
+            </Button>
+          )}
           <Button variant="outline" size="icon" aria-label="Bulan sebelumnya" onClick={() => shiftMonth(-1)}><ChevronLeft className="h-4 w-4" /></Button>
           <span className="text-sm font-medium capitalize w-36 text-center">{monthLabel}</span>
           <Button variant="outline" size="icon" aria-label="Bulan berikutnya" onClick={() => shiftMonth(1)}><ChevronRight className="h-4 w-4" /></Button>

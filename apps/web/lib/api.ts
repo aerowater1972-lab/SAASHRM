@@ -84,6 +84,11 @@ export const api = {
   async delete<T>(path: string, config?: { params?: Record<string, unknown> }): Promise<T> {
     return request<T>('DELETE', path, { params: config?.params });
   },
+  async upload<T>(path: string, file: File | Blob, fileName?: string): Promise<T> {
+    const form = new FormData();
+    form.append('file', file as Blob, fileName ?? (file as File).name ?? 'file');
+    return request<T>('POST', path, { body: form });
+  },
 };
 
 export function buildUrl(path: string, params?: Record<string, unknown>): string {
@@ -183,13 +188,16 @@ async function request<T>(
 ): Promise<T> {
   const url = buildUrl(path, opts.params);
   const headers: Record<string, string> = { ...authHeaders() };
-  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  // FormData -> biarkan browser menentukan boundary content-type.
+  if (opts.body !== undefined && !(opts.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json';
+  }
 
   const doFetch = () => fetch(url, {
     method,
     credentials: 'include',
     headers,
-    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    body: opts.body !== undefined ? (opts.body instanceof FormData ? opts.body : JSON.stringify(opts.body)) : undefined,
   });
 
   let res = await doFetch();

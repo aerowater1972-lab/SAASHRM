@@ -33,10 +33,18 @@ export class CreateAssetDto {
   @IsOptional()
   @IsString()
   serialNumber?: string;
+  @ApiPropertyOptional({ description: 'Lokasi fisik aset (kantor, cabang, gudang, dll.)' })
+  @IsOptional()
+  @IsString()
+  location?: string;
   @ApiPropertyOptional()
   @IsOptional()
   @IsDateString()
   purchaseDate?: string;
+  @ApiPropertyOptional({ description: 'Tanggal kedaluwarsa garansi' })
+  @IsOptional()
+  @IsDateString()
+  warrantyExpiry?: string;
   @ApiPropertyOptional()
   @IsOptional()
   @IsNumber()

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useAssets } from '@/lib/hooks/benefits';
 import { TableSkeleton, ErrorState, EmptyState } from '@/components/ui/data-states';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -24,9 +25,22 @@ export default function AssetsPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Assets</h1>
-        <p className="text-sm text-muted-foreground">Kelola aset perusahaan</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Assets</h1>
+          <p className="text-sm text-muted-foreground">Kelola aset perusahaan</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/assets/requests">
+            <Button variant="outline" size="sm">Permintaan</Button>
+          </Link>
+          <Link href="/assets/transfers">
+            <Button variant="outline" size="sm">Mutasi</Button>
+          </Link>
+          <Link href="/assets/disposals">
+            <Button variant="outline" size="sm">Penghapusan</Button>
+          </Link>
+        </div>
       </div>
 
       <div className="relative w-64">

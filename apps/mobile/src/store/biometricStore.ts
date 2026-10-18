@@ -15,7 +15,7 @@ interface BiometricState {
   error: string | null;
 
   checkEnrollmentStatus: () => Promise<void>;
-  enrollFace: (embedding: number[], quality: number) => Promise<void>;
+  enrollFace: (embedding: number[], quality: number, livenessToken?: string) => Promise<void>;
   verifyFace: (embedding: number[], livenessToken?: string) => Promise<{ success: boolean; confidence?: number }>;
   clearEnrollment: () => Promise<void>;
   clearError: () => void;
@@ -57,10 +57,10 @@ export const useBiometricStore = create<BiometricState>()(
         }
       },
 
-      enrollFace: async (embedding, quality) => {
+      enrollFace: async (embedding, quality, livenessToken?: string) => {
         set({ isLoading: true, error: null });
         try {
-          await attendanceApi.enrollFace({ embedding, quality });
+          await attendanceApi.enrollFace({ embedding, quality, livenessToken });
           const enrolledAt = new Date().toISOString();
 
           await Promise.all([

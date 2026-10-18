@@ -17,7 +17,7 @@ describe('ApplicationService.updateStatus (BR-02)', () => {
       create: jest.fn(),
     },
   };
-  const mockEventBus: any = { publish: jest.fn() };
+  const mockEventBus: any = { publish: jest.fn(), publishTyped: jest.fn() };
   const mockCandidateService: any = { schedulePurge: jest.fn() };
 
   const appAt = (status: string) => ({

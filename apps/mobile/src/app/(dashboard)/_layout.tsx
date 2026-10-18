@@ -107,6 +107,15 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         }}
       />
       <Tabs.Screen name="forum/[id]" options={{ href: null }} />
+      <Tabs.Screen
+        name="helpdesk"
+        options={{
+          title: 'Helpdesk',
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons name={focused ? 'help-circle-outline' : 'help-circle'} size={24} color={color} />
+          ),
+        }}
+      />
       {canAccessPayroll && (
         <Tabs.Screen
           name="payroll"

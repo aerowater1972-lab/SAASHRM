@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { JobPostingService } from './job-posting.service';
 import { PrismaService } from '@common/prisma/prisma.service';
+import { EventBusService } from '@modules/shared/events/event-bus.service';
 
 describe('JobPostingService', () => {
   let service: JobPostingService;
@@ -29,7 +30,11 @@ describe('JobPostingService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [JobPostingService, { provide: PrismaService, useValue: mockPrisma }],
+      providers: [
+        JobPostingService,
+        { provide: PrismaService, useValue: mockPrisma },
+        { provide: EventBusService, useValue: { publishTyped: jest.fn() } },
+      ],
     }).compile();
     service = module.get<JobPostingService>(JobPostingService);
     prisma = module.get(PrismaService);

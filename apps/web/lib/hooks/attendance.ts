@@ -10,6 +10,14 @@ import {
   createShift,
   updateShift,
   deleteShift,
+  publishRoster,
+  unpublishRoster,
+  generateSchedule,
+  fetchMySchedule,
+  fetchSwapRequests,
+  decideSwap,
+  requestShiftSwap,
+  syncAttendanceFromRoster,
   fetchOvertimeRequests,
   createOvertime,
   approveOvertime,
@@ -222,6 +230,70 @@ export function useRoster(id: string | null) {
     queryKey: ['attendance', 'rosters', id],
     queryFn: () => fetchRoster(id!),
     enabled: !!id,
+  });
+}
+
+export function usePublishRoster() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ rosterId, notify }: { rosterId: string; notify?: boolean }) => publishRoster(rosterId, notify ?? true),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['attendance', 'rosters'] }),
+  });
+}
+
+export function useUnpublishRoster() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (rosterId: string) => unpublishRoster(rosterId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['attendance', 'rosters'] }),
+  });
+}
+
+export function useGenerateSchedule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { rosterId: string; startDate: string; endDate: string; pattern: 'rotate' | 'fixed' | 'flex' | '2shift'; shiftId?: string; rotationDays?: number; employeeIds?: string[] }) => generateSchedule(data),
+    onSuccess: (_d, v) => qc.invalidateQueries({ queryKey: ['attendance', 'rosters', v.rosterId] }),
+  });
+}
+
+export function useMySchedule(startDate: string | null, endDate: string | null) {
+  return useQuery({
+    queryKey: ['attendance', 'my-schedule', startDate, endDate],
+    queryFn: () => fetchMySchedule(startDate!, endDate!),
+    enabled: !!startDate && !!endDate,
+  });
+}
+
+export function useSwapRequests(params?: { status?: string; employeeId?: string; rosterId?: string }) {
+  return useQuery({
+    queryKey: ['attendance', 'swap-requests', params],
+    queryFn: () => fetchSwapRequests(params),
+  });
+}
+
+export function useDecideSwap() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: 'target-approve' | 'target-reject' | 'hr-approve' | 'hr-reject' | 'cancel' }) => decideSwap(id, action),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['attendance', 'swap-requests'] });
+      qc.invalidateQueries({ queryKey: ['attendance', 'rosters'] });
+    },
+  });
+}
+
+export function useRequestSwap() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ rosterEntryId, data }: { rosterEntryId: string; data: { targetEmployeeId: string; date: string; reason?: string } }) => requestShiftSwap(rosterEntryId, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['attendance', 'swap-requests'] }),
+  });
+}
+
+export function useSyncAttendance() {
+  return useMutation({
+    mutationFn: (data: { dates?: string[]; rosterId?: string; employeeId?: string }) => syncAttendanceFromRoster(data),
   });
 }
 

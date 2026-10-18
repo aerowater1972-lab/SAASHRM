@@ -11,9 +11,11 @@ import { AuthGuard } from '@common/guards/auth.guard';
 import { PermissionGuard } from '@common/guards/permission.guard';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { TenantId } from '@common/decorators/tenant.decorator';
+import { CurrentUser, JwtUser } from '@common/decorators/current-user.decorator';
 import { Permissions } from '@common/decorators/permissions.decorator';
 import { JobPostingService } from '../services/job-posting.service';
 import { CreateJobPostingDto } from '../dto/create-job-posting.dto';
+import { PostingChannel } from '../dto/create-job-posting.dto';
 import { JobPostingListQueryDto } from '../dto/job-posting-list-query.dto';
 import { PostingStatus } from '@prisma/client';
 
@@ -65,14 +67,37 @@ export class JobPostingController {
   @Post(':id/publish')
   @Permissions('recruitment:job:publish')
   @ApiOperation({ summary: 'Publish a draft job posting' })
-  publish(@TenantId() tenantId: string, @Param('id') id: string) {
-    return this.jobPostingService.publish(tenantId, id);
+  publish(@TenantId() tenantId: string, @Param('id') id: string, @CurrentUser() user?: JwtUser) {
+    return this.jobPostingService.publish(tenantId, id, user?.sub);
   }
 
   @Post(':id/close')
   @Permissions('recruitment:job:update')
   @ApiOperation({ summary: 'Close a job posting' })
-  close(@TenantId() tenantId: string, @Param('id') id: string) {
-    return this.jobPostingService.close(tenantId, id);
+  close(@TenantId() tenantId: string, @Param('id') id: string, @CurrentUser() user?: JwtUser) {
+    return this.jobPostingService.close(tenantId, id, user?.sub);
+  }
+
+  @Post(':id/publish/multi-portal')
+  @Permissions('recruitment:job:publish')
+  @ApiOperation({ summary: 'Publish a job posting to multiple portals' })
+  publishMultiPortal(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Body() body: { channels: PostingChannel[] },
+    @CurrentUser() user?: JwtUser,
+  ) {
+    return this.jobPostingService.publishMultiPortal(tenantId, id, body.channels, user?.sub);
+  }
+
+  @Post(':id/share-token')
+  @Permissions('recruitment:job:publish')
+  @ApiOperation({ summary: 'Generate a shareable apply link for a published job' })
+  generateShareToken(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @CurrentUser() user?: JwtUser,
+  ) {
+    return this.jobPostingService.generateShareToken(tenantId, id, user?.sub);
   }
 }

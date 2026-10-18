@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '@common/prisma/prisma.service';
 import { SICK_LEAVE_CODES } from '@modules/shared/utils/wage-base.util';
@@ -904,8 +904,8 @@ export class AnalyticsService {
       ORDER BY "avgSalary" DESC
     `;
 
-    let male = rows.find((r) => r.gender === 'MALE');
-    let female = rows.find((r) => r.gender === 'FEMALE');
+    const male = rows.find((r) => r.gender === 'MALE');
+    const female = rows.find((r) => r.gender === 'FEMALE');
     let gapPct = 0;
     if (male && female && male.avgSalary > 0) {
       gapPct = Math.round(((male.avgSalary - female.avgSalary) / male.avgSalary) * 10000) / 100;
@@ -1093,6 +1093,462 @@ export class AnalyticsService {
       encoding: isPdf ? 'base64' : 'utf8',
       contentType: isPdf ? 'application/pdf' : 'text/csv',
       content,
+    };
+  }
+
+  // ───────────────────────────────────────────────────── Gap-closing vs Talenta
+  // Drill-down: mengembalikan record di balik angka KPI (klik angka → daftar
+  // karyawan/record), period comparison (periode berjalan vs sebelumnya),
+  // dan DEI analytics (age/tenure/gender/contract mix — people analytics).
+
+  /**
+   * Drill-down record di balik metrik KPI.
+   * Metric: headcount | attendance-late | attendance-absent | leave-pending |
+   *         leave-used | turnover | recruitment | performance-low
+   */
+  async getDrillDown(
+    tenantId: string,
+    metric: string,
+    filters: AnalyticsFilterDto & { stage?: string; limit?: string; threshold?: string },
+  ) {
+    const start = filters.startDate || '1970-01-01';
+    const end = filters.endDate || '2099-12-31';
+    const limit = Math.min(
+      Number(filters.limit) > 0 ? Math.floor(Number(filters.limit)) : 100,
+      500,
+    );
+    const dateRange = { gte: new Date(start), lte: new Date(end) };
+
+    switch (metric) {
+      case 'headcount': {
+        const where: Prisma.EmployeeWhereInput = {
+          tenantId,
+          deletedAt: null,
+          ...(filters.departmentId
+            ? { employments: { some: { isActive: true, departmentId: filters.departmentId } } }
+            : {}),
+        };
+        const [rows, total] = await Promise.all([
+          this.prisma.employee.findMany({
+            where,
+            select: {
+              id: true,
+              employeeId: true,
+              fullName: true,
+              gender: true,
+              status: true,
+              startDate: true,
+              employments: {
+                where: { isActive: true },
+                take: 1,
+                select: {
+                  department: { select: { name: true } },
+                  grade: { select: { name: true } },
+                },
+              },
+            },
+            orderBy: { fullName: 'asc' },
+            take: limit,
+          }),
+          this.prisma.employee.count({ where }),
+        ]);
+        return {
+          metric,
+          total,
+          rows: rows.map((r) => ({
+            id: r.id,
+            employeeId: r.employeeId,
+            fullName: r.fullName,
+            gender: r.gender ?? 'UNKNOWN',
+            status: r.status,
+            startDate: r.startDate,
+            department: r.employments[0]?.department?.name ?? null,
+            grade: r.employments[0]?.grade?.name ?? null,
+          })),
+        };
+      }
+
+      case 'attendance-late':
+      case 'attendance-absent': {
+        const status = metric === 'attendance-late' ? 'LATE' : 'ABSENT';
+        const where = { tenantId, status: status as never, date: dateRange };
+        const [rows, total] = await Promise.all([
+          this.prisma.attendanceRecord.findMany({
+            where,
+            select: {
+              id: true,
+              date: true,
+              status: true,
+              lateMinutes: true,
+              clockIn: true,
+              employee: { select: { id: true, employeeId: true, fullName: true } },
+            },
+            orderBy: { date: 'desc' },
+            take: limit,
+          }),
+          this.prisma.attendanceRecord.count({ where }),
+        ]);
+        return { metric, total, rows };
+      }
+
+      case 'leave-pending':
+      case 'leave-used': {
+        const status = metric === 'leave-pending' ? 'PENDING' : 'APPROVED';
+        const where: Prisma.LeaveRequestWhereInput = {
+          tenantId,
+          status: status as never,
+          ...(filters.startDate || filters.endDate ? { startDate: dateRange } : {}),
+        };
+        const [rows, total] = await Promise.all([
+          this.prisma.leaveRequest.findMany({
+            where,
+            select: {
+              id: true,
+              startDate: true,
+              endDate: true,
+              totalDays: true,
+              reason: true,
+              status: true,
+              leaveType: { select: { name: true } },
+              employee: { select: { id: true, employeeId: true, fullName: true } },
+            },
+            orderBy: { startDate: 'desc' },
+            take: limit,
+          }),
+          this.prisma.leaveRequest.count({ where }),
+        ]);
+        return { metric, total, rows };
+      }
+
+      case 'turnover': {
+        const where: Prisma.ResignationRequestWhereInput = {
+          tenantId,
+          status: 'APPROVED' as never,
+          effectiveDate: dateRange,
+        };
+        const [rows, total] = await Promise.all([
+          this.prisma.resignationRequest.findMany({
+            where,
+            select: {
+              id: true,
+              type: true,
+              reason: true,
+              resignationDate: true,
+              effectiveDate: true,
+              employee: { select: { id: true, employeeId: true, fullName: true } },
+            },
+            orderBy: { effectiveDate: 'desc' },
+            take: limit,
+          }),
+          this.prisma.resignationRequest.count({ where }),
+        ]);
+        return { metric, total, rows };
+      }
+
+      case 'recruitment': {
+        const where: Prisma.ApplicationWhereInput = {
+          tenantId,
+          appliedAt: dateRange,
+          ...(filters.stage ? { status: filters.stage as never } : {}),
+        };
+        const [rows, total] = await Promise.all([
+          this.prisma.application.findMany({
+            where,
+            select: {
+              id: true,
+              status: true,
+              appliedAt: true,
+              candidate: { select: { id: true, firstName: true, lastName: true, email: true } },
+              jobPosting: { select: { id: true, title: true } },
+            },
+            orderBy: { appliedAt: 'desc' },
+            take: limit,
+          }),
+          this.prisma.application.count({ where }),
+        ]);
+        return { metric, total, rows };
+      }
+
+      case 'performance-low': {
+        const threshold = Number(filters.threshold ?? 3) || 3;
+        const where: Prisma.PerformanceReviewWhereInput = {
+          tenantId,
+          overallScore: { lt: threshold },
+          submittedAt: dateRange,
+        };
+        const [rows, total] = await Promise.all([
+          this.prisma.performanceReview.findMany({
+            where,
+            select: {
+              id: true,
+              overallScore: true,
+              submittedAt: true,
+              employee: { select: { id: true, employeeId: true, fullName: true } },
+            },
+            orderBy: { overallScore: 'asc' },
+            take: limit,
+          }),
+          this.prisma.performanceReview.count({ where }),
+        ]);
+        return { metric, total, rows, threshold };
+      }
+
+      default:
+        throw new BadRequestException(`Metric drill-down tidak dikenal: ${metric}`);
+    }
+  }
+
+  /**
+   * Period comparison: KPI periode berjalan vs periode sebelumnya dengan
+   * panjang rentang yang sama (default: 30 hari terakhir vs 30 hari sebelumnya).
+   */
+  async getPeriodComparison(tenantId: string, filters: AnalyticsFilterDto) {
+    const currentEnd = filters.endDate ? new Date(filters.endDate) : new Date();
+    const currentStart = filters.startDate
+      ? new Date(filters.startDate)
+      : new Date(currentEnd.getTime() - 30 * 86400000);
+    const span = Math.max(currentEnd.getTime() - currentStart.getTime(), 86400000);
+    const previousEnd = new Date(currentStart.getTime() - 1);
+    const previousStart = new Date(currentStart.getTime() - span);
+
+    const [current, previous] = await Promise.all([
+      this.compareWindow(tenantId, currentStart, currentEnd),
+      this.compareWindow(tenantId, previousStart, previousEnd),
+    ]);
+
+    const kpis = (
+      [
+        ['headcount', 'Headcount aktif'],
+        ['hires', 'Karyawan masuk'],
+        ['exits', 'Karyawan keluar'],
+        ['turnoverRate', 'Turnover rate (%)'],
+        ['lateDays', 'Hari terlambat'],
+        ['absentDays', 'Hari absen'],
+        ['leaveDays', 'Hari cuti terpakai'],
+        ['payrollTotal', 'Total payroll'],
+        ['avgPerformance', 'Rata-rata skor performa'],
+      ] as Array<[keyof typeof current, string]>
+    ).map(([key, label]) => {
+      const cur = Number(current[key] ?? 0);
+      const prev = Number(previous[key] ?? 0);
+      const delta = Math.round((cur - prev) * 100) / 100;
+      const percentChange =
+        prev === 0 ? (cur === 0 ? 0 : 100) : Math.round(((cur - prev) / prev) * 10000) / 100;
+      return { key, label, current: cur, previous: prev, delta, percentChange };
+    });
+
+    return {
+      period: {
+        current: { start: currentStart.toISOString().slice(0, 10), end: currentEnd.toISOString().slice(0, 10) },
+        previous: { start: previousStart.toISOString().slice(0, 10), end: previousEnd.toISOString().slice(0, 10) },
+      },
+      kpis,
+    };
+  }
+
+  /** Agregat satu jendela waktu untuk period comparison. */
+  private async compareWindow(tenantId: string, from: Date, to: Date) {
+    const range = { gte: from, lte: to };
+    const [hires, exits, lateDays, absentDays, leaveAgg, payrollRows, perfAgg, headcountAtEnd] =
+      await Promise.all([
+        this.prisma.employee.count({ where: { tenantId, startDate: range } }),
+        this.prisma.resignationRequest.count({
+          where: { tenantId, status: 'APPROVED' as never, effectiveDate: range },
+        }),
+        this.prisma.attendanceRecord.count({
+          where: { tenantId, status: 'LATE' as never, date: range },
+        }),
+        this.prisma.attendanceRecord.count({
+          where: { tenantId, status: 'ABSENT' as never, date: range },
+        }),
+        this.prisma.leaveRequest.aggregate({
+          where: { tenantId, status: 'APPROVED' as never, startDate: range },
+          _sum: { totalDays: true },
+        }),
+        this.prisma.$queryRaw<{ total: number }[]>`
+          SELECT COALESCE(SUM(p."netPay"), 0)::numeric AS total
+          FROM "Payslip" p
+          JOIN "PayrollRun" pr ON pr.id = p."runId"
+          JOIN "PayrollPeriod" pp ON pp.id = pr."periodId"
+          WHERE p."tenantId" = ${tenantId}
+            AND pp."startDate" >= ${from}::date
+            AND pp."endDate" <= ${to}::date
+            AND pr.status = 'COMPLETED'
+        `,
+        this.prisma.performanceReview.aggregate({
+          where: { tenantId, submittedAt: range, overallScore: { not: null } },
+          _avg: { overallScore: true },
+          _count: { overallScore: true },
+        }),
+        this.prisma.employee.count({
+          where: {
+            tenantId,
+            deletedAt: null,
+            startDate: { lte: to },
+            OR: [{ endDate: null }, { endDate: { gt: from } }],
+          },
+        }),
+      ]);
+
+    const headcount = headcountAtEnd;
+    return {
+      headcount,
+      hires,
+      exits,
+      turnoverRate: headcount > 0 ? Math.round((exits / headcount) * 10000) / 100 : 0,
+      lateDays,
+      absentDays,
+      leaveDays: Number(leaveAgg._sum.totalDays ?? 0),
+      payrollTotal: Number(payrollRows[0]?.total ?? 0),
+      avgPerformance: Number(perfAgg._avg.overallScore ?? 0),
+      performanceReviews: perfAgg._count.overallScore,
+    };
+  }
+
+  /**
+   * DEI / people analytics: distribusi usia, masa kerja, representasi gender
+   * per departemen & grade, serta mix tipe kontrak — melengkapi headcount
+   * insight dasar menjadi people analytics (Talenta custom dashboard use case).
+   */
+  async getDeiAnalytics(tenantId: string, filters: AnalyticsFilterDto) {
+    const employees = await this.prisma.employee.findMany({
+      where: {
+        tenantId,
+        deletedAt: null,
+        ...(filters.departmentId
+          ? { employments: { some: { isActive: true, departmentId: filters.departmentId } } }
+          : {}),
+      },
+      select: {
+        gender: true,
+        birthDate: true,
+        startDate: true,
+        employments: {
+          where: { isActive: true },
+          take: 1,
+          select: {
+            type: true,
+            department: { select: { name: true } },
+            grade: { select: { name: true } },
+          },
+        },
+      },
+      take: 5000,
+    });
+
+    const now = new Date();
+    const ageBuckets: Record<string, number> = {
+      '<25': 0,
+      '25-34': 0,
+      '35-44': 0,
+      '45-54': 0,
+      '55+': 0,
+      'Tidak diketahui': 0,
+    };
+    const tenureBuckets: Record<string, number> = {
+      '<1 tahun': 0,
+      '1-3 tahun': 0,
+      '3-5 tahun': 0,
+      '5-10 tahun': 0,
+      '10+ tahun': 0,
+      'Tidak diketahui': 0,
+    };
+    const genderTotals: Record<string, number> = { MALE: 0, FEMALE: 0, UNKNOWN: 0 };
+    const genderByDepartment = new Map<string, Record<string, number>>();
+    const genderByGrade = new Map<string, Record<string, number>>();
+    const contractMix: Record<string, number> = {};
+
+    for (const emp of employees) {
+      const gender = emp.gender ?? 'UNKNOWN';
+      const genderKey = gender === 'MALE' || gender === 'FEMALE' ? gender : 'UNKNOWN';
+      genderTotals[genderKey] = (genderTotals[genderKey] ?? 0) + 1;
+
+      // Usia
+      if (emp.birthDate) {
+        const age = Math.floor(
+          (now.getTime() - emp.birthDate.getTime()) / (365.25 * 86400000),
+        );
+        if (age < 25) ageBuckets['<25']++;
+        else if (age < 35) ageBuckets['25-34']++;
+        else if (age < 45) ageBuckets['35-44']++;
+        else if (age < 55) ageBuckets['45-54']++;
+        else ageBuckets['55+']++;
+      } else {
+        ageBuckets['Tidak diketahui']++;
+      }
+
+      // Masa kerja
+      if (emp.startDate) {
+        const months =
+          (now.getTime() - emp.startDate.getTime()) / (30.44 * 86400000);
+        if (months < 12) tenureBuckets['<1 tahun']++;
+        else if (months < 36) tenureBuckets['1-3 tahun']++;
+        else if (months < 60) tenureBuckets['3-5 tahun']++;
+        else if (months < 120) tenureBuckets['5-10 tahun']++;
+        else tenureBuckets['10+ tahun']++;
+      } else {
+        tenureBuckets['Tidak diketahui']++;
+      }
+
+      const emp0 = emp.employments[0];
+      const dept = emp0?.department?.name ?? 'Tanpa Departemen';
+      const grade = emp0?.grade?.name ?? 'Tanpa Grade';
+
+      let deptCell = genderByDepartment.get(dept);
+      if (!deptCell) {
+        deptCell = { MALE: 0, FEMALE: 0, UNKNOWN: 0 };
+        genderByDepartment.set(dept, deptCell);
+      }
+      deptCell[genderKey]++;
+      let gradeCell = genderByGrade.get(grade);
+      if (!gradeCell) {
+        gradeCell = { MALE: 0, FEMALE: 0, UNKNOWN: 0 };
+        genderByGrade.set(grade, gradeCell);
+      }
+      gradeCell[genderKey]++;
+
+      if (emp0?.type) {
+        contractMix[emp0.type] = (contractMix[emp0.type] ?? 0) + 1;
+      }
+    }
+
+    const total = employees.length;
+    const pct = (n: number) => (total > 0 ? Math.round((n / total) * 10000) / 100 : 0);
+    const genderRatio =
+      genderTotals.MALE + genderTotals.FEMALE > 0
+        ? Math.round(
+            (genderTotals.FEMALE / (genderTotals.MALE + genderTotals.FEMALE)) * 10000,
+          ) / 100
+        : 0;
+
+    const toSeries = (m: Map<string, Record<string, number>>) =>
+      [...m.entries()]
+        .map(([name, counts]) => ({ name, ...counts, total: counts.MALE + counts.FEMALE + counts.UNKNOWN }))
+        .sort((a, b) => b.total - a.total);
+
+    return {
+      totalEmployees: total,
+      gender: {
+        ...genderTotals,
+        femaleRatioPercent: genderRatio,
+      },
+      ageDistribution: Object.entries(ageBuckets).map(([range, count]) => ({
+        range,
+        count,
+        percentage: pct(count),
+      })),
+      tenureDistribution: Object.entries(tenureBuckets).map(([range, count]) => ({
+        range,
+        count,
+        percentage: pct(count),
+      })),
+      genderByDepartment: toSeries(genderByDepartment),
+      genderByGrade: toSeries(genderByGrade),
+      contractMix: Object.entries(contractMix).map(([type, count]) => ({
+        type,
+        count,
+        percentage: pct(count),
+      })),
     };
   }
 

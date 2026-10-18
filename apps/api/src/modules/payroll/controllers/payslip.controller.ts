@@ -56,6 +56,41 @@ export class PayslipController {
     return this.payslipService.generatePdf(tenantId, id, this.viewerOf(user));
   }
 
+  @Get(':id/pdf-with-password')
+  @Permissions('payroll:payslip:read')
+  @ApiOperation({ summary: 'Generate payslip PDF protected by password (default: NIK)' })
+  @ApiQuery({ name: 'password', required: false })
+  generatePdfWithPassword(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Query('password') password?: string,
+    @CurrentUser() user?: JwtUser,
+  ) {
+    return this.payslipService.generatePdfWithPassword(
+      tenantId,
+      id,
+      this.viewerOf(user),
+      password,
+    );
+  }
+
+  @Post('bulk-send')
+  @Permissions('payroll:payslip:read')
+  @ApiOperation({ summary: 'Mass distribute payslips via email (payroll admin only)' })
+  bulkSend(
+    @TenantId() tenantId: string,
+    @CurrentUser() user?: JwtUser,
+    @Body() data?: {
+      runId?: string;
+      periodId?: string;
+      employeeIds?: string[];
+      password?: string;
+      sendEmail?: boolean;
+    },
+  ) {
+    return this.payslipService.bulkSend(tenantId, this.viewerOf(user), data ?? {});
+  }
+
   @Put(':id/acknowledge')
   @Permissions('payroll:payslip:acknowledge')
   @ApiOperation({ summary: 'Employee acknowledges payslip' })

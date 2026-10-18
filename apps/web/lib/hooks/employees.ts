@@ -10,6 +10,10 @@ import {
   deactivateEmployee,
   fetchEmployeeDocuments,
   fetchEmployeeEmployments,
+  exportEmployees,
+  fetchProfileChangeRequests,
+  approveProfileChangeRequest,
+  rejectProfileChangeRequest,
   type EmployeeListParams,
 } from '@/lib/api/employees';
 import type { CreateEmployeeInput, UpdateEmployeeInput } from '@/lib/schemas/employee';
@@ -97,5 +101,42 @@ export function useEmployeeEmployments(id: string) {
     queryKey: ['employees', 'employments', id],
     queryFn: () => fetchEmployeeEmployments(id),
     enabled: !!id,
+  });
+}
+
+export function useExportEmployees() {
+  return useMutation({
+    mutationFn: (params?: EmployeeListParams) => exportEmployees(params),
+  });
+}
+
+// ----- Profile change requests (HR review — BR-02) -----
+
+export function useProfileChangeRequests(status?: string, enabled = true) {
+  return useQuery({
+    queryKey: ['employees', 'change-requests', status],
+    queryFn: () => fetchProfileChangeRequests(status),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useApproveProfileChange() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, note }: { id: string; note?: string }) => approveProfileChangeRequest(id, note),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['employees', 'change-requests'] });
+    },
+  });
+}
+
+export function useRejectProfileChange() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, note }: { id: string; note?: string }) => rejectProfileChangeRequest(id, note),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['employees', 'change-requests'] });
+    },
   });
 }

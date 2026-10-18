@@ -7,26 +7,38 @@ import {
   Param,
   Query,
   UseGuards,
+  UseInterceptors,
   HttpCode,
   HttpStatus,
+  UploadedFile,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery, ApiConsumes } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { TenantId } from '@common/decorators/tenant.decorator';
 import { CurrentUser, JwtUser } from '@common/decorators/current-user.decorator';
 import { Permissions } from '@common/decorators/permissions.decorator';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { PermissionGuard } from '@common/guards/permission.guard';
 import { ExpenseService } from '../services/expense.service';
+import { FileUploadService } from '../services/file-upload.service';
 import { CreateExpenseClaimDto } from '../dto/create-expense-claim.dto';
 import { CreateExpenseItemDto } from '../dto/create-expense-item.dto';
 import { ExpenseFilterDto } from '../dto/expense-filter.dto';
+import {
+  CreateExpensePolicyDto,
+  UpdateExpensePolicyDto,
+  SimulateExpensePolicyDto,
+} from '../dto/expense-policy.dto';
 
 @ApiTags('Expense Claims')
 @ApiBearerAuth()
 @UseGuards(AuthGuard, PermissionGuard)
 @Controller('expense')
 export class ExpenseController {
-  constructor(private readonly expenseService: ExpenseService) {}
+  constructor(
+    private readonly expenseService: ExpenseService,
+    private readonly fileUploadService: FileUploadService,
+  ) {}
 
   private viewerOf(user?: JwtUser) {
     return { employeeId: user?.employeeId ?? null, permissions: user?.permissions ?? [] };
@@ -114,12 +126,13 @@ export class ExpenseController {
   @Post('claims/:id/pay')
   @HttpCode(200)
   @Permissions('expense-claims:pay')
-  @ApiOperation({ summary: 'Mark expense claim as paid' })
+  @ApiOperation({ summary: 'Mark expense claim as paid with transfer / bank detail' })
   pay(
     @TenantId() tenantId: string,
     @Param('id') id: string,
+    @Body() paymentData: { paymentMethod?: string; paymentReference?: string; transferToBank?: string; depositorName?: string; transferDate?: string },
   ) {
-    return this.expenseService.pay(tenantId, id);
+    return this.expenseService.pay(tenantId, id, paymentData);
   }
 
   @Get('claims/:id/items')
@@ -143,5 +156,179 @@ export class ExpenseController {
     @CurrentUser() user?: JwtUser,
   ) {
     return this.expenseService.addItem(tenantId, id, dto, this.viewerOf(user));
+  }
+
+  // ---- Bukti (receipt) attachment ----
+
+  @Post('claims/:id/receipts')
+  @Permissions('expense-claims:update')
+  @ApiOperation({ summary: 'Mark receipt attachment for a claim' })
+  uploadReceipt(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Body() payload: { fileName: string; fileType: string; fileSize: number; fileUrl: string; uploadedBy?: string | null },
+  ) {
+    return this.expenseService.createReceiptAttachment(id, payload);
+  }
+
+  @Post('files/upload')
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Upload a file and get a public URL' })
+  async uploadFile(
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    const url = await this.fileUploadService.upload(file);
+    return { fileUrl: url };
+  }
+
+  @Get('claims/:id/receipts')
+  @Permissions('expense-claims:read')
+  @ApiOperation({ summary: 'List receipt attachments for a claim' })
+  listReceipts(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+  ) {
+    return this.expenseService.getReceipts(tenantId, id);
+  }
+
+  // ---- Pembayaran (bank transfer / voucher) ----
+
+  @Get('claims/:id/payment')
+  @Permissions('expense-claims:read')
+  @ApiOperation({ summary: 'Get payment / transfer detail for a claim' })
+  getPayment(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+  ) {
+    return this.expenseService.getPayment(tenantId, id);
+  }
+
+  @Put('claims/:id/payment')
+  @Permissions('expense-claims:update')
+  @ApiOperation({ summary: 'Update payment / transfer detail for a draft claim' })
+  updatePayment(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Body() data: { paymentMethod?: string; paymentReference?: string; transferToBank?: string; depositorName?: string; transferDate?: string },
+  ) {
+    return this.expenseService.updatePayment(tenantId, id, data);
+  }
+
+  // ---- Kebijakan plafon (admin) ----
+
+  @Get('policies')
+  @Permissions('expense-claims:read')
+  @ApiOperation({ summary: 'List expense policies (dengan item plafon & cakupan)' })
+  listPolicies(
+    @TenantId() tenantId: string,
+    @Query() query: { isActive?: boolean },
+  ) {
+    return this.expenseService.listPolicies(tenantId, query?.isActive);
+  }
+
+  @Post('policies')
+  @Permissions('expense-claims:manage')
+  @ApiOperation({ summary: 'Create expense policy with item limits, scoping & periode' })
+  createPolicy(
+    @TenantId() tenantId: string,
+    @Body() dto: CreateExpensePolicyDto,
+  ) {
+    return this.expenseService.createPolicy(tenantId, dto);
+  }
+
+  @Put('policies/:id')
+  @Permissions('expense-claims:manage')
+  @ApiOperation({ summary: 'Update expense policy (nama, cakupan, periode, item plafon)' })
+  updatePolicy(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Body() dto: UpdateExpensePolicyDto,
+  ) {
+    return this.expenseService.updatePolicy(tenantId, id, dto);
+  }
+
+  @Post('policies/:id/toggle')
+  @HttpCode(200)
+  @Permissions('expense-claims:manage')
+  @ApiOperation({ summary: 'Aktifkan/nonaktifkan expense policy' })
+  togglePolicy(@TenantId() tenantId: string, @Param('id') id: string) {
+    return this.expenseService.togglePolicy(tenantId, id);
+  }
+
+  @Post('policies/simulate')
+  @HttpCode(200)
+  @Permissions('expense-claims:read')
+  @ApiOperation({ summary: 'Simulasi reimbursement: cek plafon & saldo sebelum mengajukan' })
+  simulate(
+    @TenantId() tenantId: string,
+    @Body() dto: SimulateExpensePolicyDto,
+    @CurrentUser() user?: JwtUser,
+  ) {
+    return this.expenseService.simulate(tenantId, dto, this.viewerOf(user));
+  }
+
+  // ---- Saldo plafon (ESS karyawan) ----
+
+  @Get('balance')
+  @Permissions('expense-claims:read')
+  @ApiOperation({ summary: 'Saldo plafon reimbursement per kategori (default: pemilik token)' })
+  balance(
+    @TenantId() tenantId: string,
+    @CurrentUser() user: JwtUser,
+    @Query('employeeId') employeeId?: string,
+  ) {
+    const target = employeeId ?? user?.employeeId ?? null;
+    return this.expenseService.getBalance(tenantId, target as string);
+  }
+
+  // ---- Laporan ringkas (monitoring HR/Finance per unit bisnis) ----
+
+  @Get('reports/summary')
+  @Permissions('expense-claims:read')
+  @ApiOperation({ summary: 'Ringkasan reimbursement: status, kategori, divisi' })
+  reportSummary(
+    @TenantId() tenantId: string,
+    @Query() filters: ExpenseFilterDto,
+    @CurrentUser() user?: JwtUser,
+  ) {
+    return this.expenseService.getReportSummary(tenantId, filters, this.viewerOf(user));
+  }
+
+  // ---- Riwayat, progres approval & pembatalan ----
+
+  @Get('claims/:id/history')
+  @Permissions('expense-claims:read')
+  @ApiOperation({ summary: 'Riwayat audit trail klaim (submit/approve/reject/pay/cancel)' })
+  getHistory(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @CurrentUser() user?: JwtUser,
+  ) {
+    return this.expenseService.getHistory(tenantId, id, this.viewerOf(user));
+  }
+
+  @Get('claims/:id/approval')
+  @Permissions('expense-claims:read')
+  @ApiOperation({ summary: 'Progres persetujuan berjenjang klaim' })
+  getApproval(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @CurrentUser() user?: JwtUser,
+  ) {
+    return this.expenseService.getApprovalProgress(tenantId, id, this.viewerOf(user));
+  }
+
+  @Post('claims/:id/cancel')
+  @HttpCode(200)
+  @Permissions('expense-claims:update')
+  @ApiOperation({ summary: 'Batalkan klaim DRAFT/PENDING milik sendiri' })
+  cancel(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Body() body: { reason?: string },
+    @CurrentUser() user?: JwtUser,
+  ) {
+    return this.expenseService.cancel(tenantId, id, this.viewerOf(user), body?.reason);
   }
 }

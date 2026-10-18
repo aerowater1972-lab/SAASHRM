@@ -68,6 +68,15 @@ export class ProfileService {
     };
   }
 
+  // ----- Employee view of own change requests (BR-02) -----
+
+  async listOwnChangeRequests(tenantId: string, employeeId: string) {
+    return this.prisma.essProfileChangeRequest.findMany({
+      where: { tenantId, employeeId },
+      orderBy: { requestedAt: 'desc' },
+    });
+  }
+
   // ----- HR Admin review of sensitive change requests (BR-02) -----
 
   async listChangeRequests(tenantId: string, status?: string) {
