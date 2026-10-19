@@ -2,13 +2,15 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useLoans } from '@/lib/hooks/expense';
+import { useLoans, useLoanReport } from '@/lib/hooks/expense';
+import { exportLoanReportCsv } from '@/lib/api/expense';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { TableSkeleton, ErrorState, EmptyState } from '@/components/ui/data-states';
-import { Plus, Search } from 'lucide-react';
+import { Plus, Search, FileDown } from 'lucide-react';
 
 const statusVariant: Record<string, 'success' | 'warning' | 'destructive' | 'secondary'> = {
   PENDING: 'warning',
@@ -22,6 +24,27 @@ export default function LoansPage() {
   const [page, setPage] = useState(1);
 
   const { data, isLoading, error, refetch } = useLoans({ page, limit: 20, q: search || undefined } as any);
+  const { data: report } = useLoanReport();
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+
+  async function handleExportReport() {
+    setExporting(true);
+    setExportError('');
+    try {
+      const blob = await exportLoanReportCsv();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `loan-report-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e: any) {
+      setExportError(e?.message || 'Gagal mengekspor laporan pinjaman');
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const loans = data?.data ?? [];
   const total = data?.total ?? 0;
@@ -34,13 +57,53 @@ export default function LoansPage() {
           <h1 className="text-2xl font-bold tracking-tight">Pinjaman</h1>
           <p className="text-sm text-muted-foreground">Kelola pengajuan pinjaman karyawan</p>
         </div>
-        <Link href="/loans/new">
-          <Button>
-            <Plus className="mr-2 h-4 w-4" />
-            Pinjaman Baru
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={handleExportReport} disabled={exporting}>
+            <FileDown className="mr-2 h-4 w-4" />
+            {exporting ? 'Mengekspor…' : 'Ekspor Laporan'}
           </Button>
-        </Link>
+          <Link href="/loans/new">
+            <Button>
+              <Plus className="mr-2 h-4 w-4" />
+              Pinjaman Baru
+            </Button>
+          </Link>
+        </div>
       </div>
+
+      {exportError && <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{exportError}</div>}
+
+      {/* Ringkasan laporan pinjaman (Talenta: monitor pinjaman + laporan lengkap) */}
+      {report && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Card>
+            <CardContent className="p-4">
+              <p className="text-xs text-muted-foreground">Pinjaman Aktif</p>
+              <p className="mt-1 text-lg font-bold">{report.totals.activeCount}</p>
+              <p className="text-xs text-muted-foreground mt-1">dari {report.totals.totalLoans} total pengajuan</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <p className="text-xs text-muted-foreground">Total Dicairkan</p>
+              <p className="mt-1 text-lg font-bold">Rp {report.totals.totalDisbursed.toLocaleString('id-ID')}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <p className="text-xs text-muted-foreground">Sisa Kewajiban</p>
+              <p className="mt-1 text-lg font-bold">Rp {report.totals.totalOutstanding.toLocaleString('id-ID')}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <p className="text-xs text-muted-foreground">Cicilan Menunggu Potong</p>
+              <p className="mt-1 text-lg font-bold">{report.totals.pendingInstallments}</p>
+              <p className="text-xs text-muted-foreground mt-1">otomatis dipotong via payroll</p>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       <div className="relative max-w-sm">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

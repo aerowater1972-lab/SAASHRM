@@ -12,6 +12,7 @@ import { PayrollAdjustmentController } from './controllers/payroll-adjustment.co
 import { ThrController } from './controllers/thr.controller';
 import { SeveranceController } from './controllers/severance.controller';
 import { FlipController } from './controllers/flip.controller';
+import { PayrollReportController } from './controllers/payroll-report.controller';
 import { ComponentService } from './services/component.service';
 import { PeriodService } from './services/period.service';
 import { RunService } from './services/run.service';
@@ -26,6 +27,7 @@ import { PayrollEventConsumer } from './services/payroll-event.consumer';
 import { RegulatorySyncService } from './services/regulatory-sync.service';
 import { FlipService } from './services/flip.service';
 import { FlipDisbursementCron } from './services/flip-disbursement.cron';
+import { PayrollReportService } from './services/payroll-report.service';
 import { IntegrationsModule } from '@modules/integrations/integrations.module';
 
 @Module({
@@ -43,6 +45,7 @@ import { IntegrationsModule } from '@modules/integrations/integrations.module';
     ThrController,
     SeveranceController,
     FlipController,
+    PayrollReportController,
   ],
   providers: [
     ComponentService,
@@ -59,6 +62,7 @@ import { IntegrationsModule } from '@modules/integrations/integrations.module';
     BankTransferFormatterService,
     FlipService,
     FlipDisbursementCron,
+    PayrollReportService,
   ],
   exports: [
     ComponentService,

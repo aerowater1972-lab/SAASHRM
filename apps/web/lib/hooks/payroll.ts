@@ -48,6 +48,8 @@ import {
   createBpjsClaim,
   updateBpjsClaim,
   fetchBpjsClaimStats,
+  fetchPayrollOverview,
+  type PayrollOverview,
   type PeriodListParams,
   type RunListParams,
   type PayslipListParams,
@@ -56,6 +58,14 @@ import {
 
 export function usePeriods(params?: PeriodListParams) {
   return useQuery({ queryKey: ['payroll', 'periods', params], queryFn: () => fetchPeriods(params) });
+}
+
+export function usePayrollOverview(params?: { runId?: string; year?: number }) {
+  return useQuery<PayrollOverview>({
+    queryKey: ['payroll', 'reports', 'overview', params],
+    queryFn: () => fetchPayrollOverview(params),
+    retry: false,
+  });
 }
 
 export function usePeriod(id: string) {

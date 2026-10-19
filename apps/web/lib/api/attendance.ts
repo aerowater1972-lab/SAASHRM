@@ -1,6 +1,24 @@
-import { api } from '@/lib/api';
+import { api, API_BASE, authHeaders } from '@/lib/api';
 import type { AttendanceRecord, Shift, OvertimeRequest, PaginatedResponse } from '@/lib/types';
 import type { ClockInInput, ClockOutInput } from '@/lib/schemas/attendance';
+
+/** Ekspor rekaman lembur (payableMinutes) sebagai blob CSV untuk laporan payroll. */
+export async function exportOvertimeRecordsCsv(params?: {
+  startDate?: string;
+  endDate?: string;
+}): Promise<Blob> {
+  const qs = Object.entries((params ?? {}) as Record<string, unknown>)
+    .filter(([, v]) => v !== undefined && v !== null && v !== '')
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
+    .join('&');
+  const res = await fetch(`${API_BASE}/overtime/records/export.csv${qs ? `?${qs}` : ''}`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error('Gagal mengekspor laporan lembur');
+  return res.blob();
+}
 
 export interface TodayStatus {
   record: AttendanceRecord | null;

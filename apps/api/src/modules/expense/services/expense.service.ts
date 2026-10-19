@@ -724,7 +724,11 @@ export class ExpenseService {
   }
 
   /** Ringkasan laporan reimbursement (rekap status, kategori, divisi) untuk monitoring HR/Finance. */
-  async getReportSummary(tenantId: string, filters: ExpenseFilterDto, viewer?: ExpenseViewer) {
+  private buildReportWhere(
+    tenantId: string,
+    filters: ExpenseFilterDto,
+    viewer?: ExpenseViewer,
+  ): Prisma.ExpenseClaimWhereInput {
     const where: Prisma.ExpenseClaimWhereInput = { tenantId };
     if (viewer && !(viewer.permissions ?? []).includes('expense-claims:approve')) {
       if (!viewer.employeeId) {
@@ -740,6 +744,80 @@ export class ExpenseService {
       if (filters.startDate) where.createdAt.gte = new Date(filters.startDate);
       if (filters.endDate) where.createdAt.lte = new Date(filters.endDate);
     }
+    return where;
+  }
+
+  /** Ekspor daftar klaim reimbursement ke CSV (Excel-compatible). */
+  async exportClaimsCsv(
+    tenantId: string,
+    filters: ExpenseFilterDto,
+    viewer?: ExpenseViewer,
+  ): Promise<string> {
+    const where = this.buildReportWhere(tenantId, filters, viewer);
+    const claims = await this.prisma.expenseClaim.findMany({
+      where,
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        submittedAt: true,
+        approvedAt: true,
+        paidAt: true,
+        totalAmount: true,
+        currency: true,
+        departmentId: true,
+        paymentChannel: true,
+        employeeId: true,
+        employee: { select: { employeeId: true, fullName: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const escape = (v: unknown): string => {
+      const s = v == null ? '' : String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const fmtDate = (d: Date | null | undefined) => (d ? new Date(d).toISOString().slice(0, 10) : '');
+
+    const header = [
+      'Judul',
+      'NIK',
+      'Nama Karyawan',
+      'Divisi',
+      'Kanal Pembayaran',
+      'Total',
+      'Mata Uang',
+      'Status',
+      'Diajukan',
+      'Disetujui',
+      'Dibayar',
+    ];
+    const lines = [header.join(',')];
+    for (const c of claims) {
+      const status = this.enrichStatus(c).status;
+      lines.push(
+        [
+          c.title,
+          c.employee?.employeeId ?? c.employeeId,
+          c.employee?.fullName ?? '',
+          c.departmentId ?? '',
+          String(c.paymentChannel ?? ''),
+          Number(c.totalAmount),
+          c.currency,
+          String(status),
+          fmtDate(c.submittedAt),
+          fmtDate(c.approvedAt),
+          fmtDate(c.paidAt),
+        ]
+          .map((v) => escape(v))
+          .join(','),
+      );
+    }
+    return lines.join('\n');
+  }
+
+  async getReportSummary(tenantId: string, filters: ExpenseFilterDto, viewer?: ExpenseViewer) {
+    const where = this.buildReportWhere(tenantId, filters, viewer);
 
     const claims = await this.prisma.expenseClaim.findMany({
       where,

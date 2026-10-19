@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { TableSkeleton, ErrorState, EmptyState } from '@/components/ui/data-states';
+import { exportToCSV } from '@/lib/export';
 import { Search, Download } from 'lucide-react';
 import type { PayrollRun } from '@/lib/types';
 
@@ -27,6 +28,7 @@ const subPages = [
   { href: '/payroll/bpjs', label: 'BPJS Config' },
   { href: '/payroll/salary-components', label: 'Salary Components' },
   { href: '/payroll/bank-transfers', label: 'Bank Transfers' },
+  { href: '/payroll/reports', label: 'Reports' },
 ];
 
 export default function PayrollPage() {
@@ -76,7 +78,25 @@ export default function PayrollPage() {
             className="pl-9"
           />
         </div>
-        <Button variant="outline" size="sm">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            exportToCSV(
+              ['ID', 'Nama', 'Mulai', 'Selesai', 'Status', 'Total Karyawan'],
+              periods.map((p: any) => [
+                p.id,
+                p.name,
+                new Date(p.startDate).toISOString().slice(0, 10),
+                new Date(p.endDate).toISOString().slice(0, 10),
+                p.status,
+                p.totalEmployees ?? 0,
+              ]),
+              `payroll-runs-${new Date().toISOString().slice(0, 10)}`,
+            )
+          }
+          disabled={periods.length === 0}
+        >
           <Download className="mr-2 h-4 w-4" />
           Export CSV
         </Button>

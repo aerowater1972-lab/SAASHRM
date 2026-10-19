@@ -3,12 +3,13 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useExpenseClaims } from '@/lib/hooks/expense';
+import { exportExpenseClaimsCsv } from '@/lib/api/expense';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { TableSkeleton, ErrorState, EmptyState } from '@/components/ui/data-states';
-import { Plus, Search } from 'lucide-react';
+import { Plus, Search, FileDown } from 'lucide-react';
 
 const statusVariant: Record<string, 'success' | 'warning' | 'destructive' | 'secondary' | 'info'> = {
   PENDING: 'warning',
@@ -21,8 +22,28 @@ const statusVariant: Record<string, 'success' | 'warning' | 'destructive' | 'sec
 export default function ExpensesPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
 
   const { data, isLoading, error, refetch } = useExpenseClaims({ page, limit: 20, q: search || undefined });
+
+  async function handleExport() {
+    setExporting(true);
+    setExportError('');
+    try {
+      const blob = await exportExpenseClaimsCsv();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `reimbursement-report-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e: any) {
+      setExportError(e?.message || 'Gagal mengekspor laporan reimbursement');
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const claims = data?.data ?? [];
   const total = data?.total ?? 0;
@@ -35,13 +56,21 @@ export default function ExpensesPage() {
           <h1 className="text-2xl font-bold tracking-tight">Pengeluaran</h1>
           <p className="text-sm text-muted-foreground">Kelola klaim pengeluaran karyawan</p>
         </div>
-        <Link href="/expenses/new">
-          <Button>
-            <Plus className="mr-2 h-4 w-4" />
-            Klaim Baru
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={handleExport} disabled={exporting}>
+            <FileDown className="mr-2 h-4 w-4" />
+            {exporting ? 'Mengekspor…' : 'Ekspor CSV'}
           </Button>
-        </Link>
+          <Link href="/expenses/new">
+            <Button>
+              <Plus className="mr-2 h-4 w-4" />
+              Klaim Baru
+            </Button>
+          </Link>
+        </div>
       </div>
+
+      {exportError && <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{exportError}</div>}
 
       <div className="relative max-w-sm">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

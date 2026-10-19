@@ -1,4 +1,4 @@
-import { api } from '@/lib/api';
+import { api, API_BASE, authHeaders } from '@/lib/api';
 import type { ExpenseClaim, ExpenseItem, Loan, LoanInstallment } from '@/lib/types';
 
 // ─── Expense Claims ────────────────────────────────────────────────
@@ -184,30 +184,80 @@ export async function createExpensePolicy(data: {
 // ─── Loan API stubs (pre-existing feature, implemented elsewhere) ─────
 
 export async function fetchLoans(params?: { page?: number; limit?: number; q?: string }): Promise<{ data: Loan[]; total: number }> {
-  return { data: [], total: 0 };
+  const res = await api.get<any>('/expense/loans', { params: params as Record<string, unknown> });
+  // Backend mengembalikan paginated { data, meta } atau array polos.
+  if (Array.isArray(res)) return { data: res as Loan[], total: res.length };
+  return { data: (res?.data ?? []) as Loan[], total: res?.meta?.total ?? res?.total ?? 0 };
 }
 
 export async function createLoan(data: any): Promise<Loan> {
-  return api.post<Loan>('/loan/loans', data);
+  return api.post<Loan>('/expense/loans', data);
 }
 
 export async function fetchLoan(id: string): Promise<Loan> {
-  return api.get<Loan>(`/loan/loans/${id}`);
+  return api.get<Loan>(`/expense/loans/${id}`);
 }
 
 export async function approveLoan(id: string): Promise<Loan> {
-  return api.put<Loan>(`/loan/loans/${id}/approve`);
+  return api.put<Loan>(`/expense/loans/${id}/approve`);
 }
 
 export async function rejectLoan(id: string): Promise<Loan> {
-  return api.put<Loan>(`/loan/loans/${id}/reject`);
+  return api.put<Loan>(`/expense/loans/${id}/reject`);
 }
 
 export async function getLoanInstallments(id: string): Promise<LoanInstallment[]> {
-  return api.get<LoanInstallment[]>(`/loan/loans/${id}/installments`);
+  return api.get<LoanInstallment[]>(`/expense/loans/${id}/installments`);
 }
 
 export async function getLoanAmortizationSchedule(id: string): Promise<any> {
-  return api.get(`/loan/loans/${id}/amortization-schedule`);
+  return api.get(`/expense/loans/${id}/amortization-schedule`);
+}
+
+export interface LoanReport {
+  generatedAt: string;
+  totals: {
+    totalLoans: number;
+    activeCount: number;
+    totalDisbursed: number;
+    totalOutstanding: number;
+    pendingInstallments: number;
+  };
+  loans: Record<string, unknown>[];
+}
+
+export async function fetchLoanReport(): Promise<LoanReport> {
+  return api.get<LoanReport>('/expense/loans/report');
+}
+
+/** Ekspor laporan pinjaman sebagai blob CSV. */
+export async function exportLoanReportCsv(): Promise<Blob> {
+  const res = await fetch(`${API_BASE}/expense/loans/report/export.csv`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error('Gagal mengekspor laporan pinjaman');
+  return res.blob();
+}
+
+/** Ekspor daftar klaim reimbursement sebagai blob CSV (filter opsional). */
+export async function exportExpenseClaimsCsv(params?: {
+  startDate?: string;
+  endDate?: string;
+  departmentId?: string;
+  status?: string;
+}): Promise<Blob> {
+  const qs = Object.entries((params ?? {}) as Record<string, unknown>)
+    .filter(([, v]) => v !== undefined && v !== null && v !== '')
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
+    .join('&');
+  const res = await fetch(`${API_BASE}/expense/reports/export.csv${qs ? `?${qs}` : ''}`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error('Gagal mengekspor laporan reimbursement');
+  return res.blob();
 }
 

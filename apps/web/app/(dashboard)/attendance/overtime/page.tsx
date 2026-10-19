@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useOvertimeRequests, useCreateOvertime, useApproveOvertime, useRejectOvertime, useRetroactiveApproveOvertime, useOvertimeRecords } from '@/lib/hooks/attendance';
+import { exportOvertimeRecordsCsv } from '@/lib/api/attendance';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,7 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { TableSkeleton, ErrorState, EmptyState } from '@/components/ui/data-states';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Plus, Search } from 'lucide-react';
+import { Plus, Search, FileDown } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { overtimeSchema, type OvertimeInput } from '@/lib/schemas/attendance';
@@ -28,6 +29,24 @@ export default function OvertimePage() {
   const pathname = usePathname();
   const [search, setSearch] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  async function handleExportCsv() {
+    setExporting(true);
+    try {
+      const blob = await exportOvertimeRecordsCsv();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `overtime-report-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e: any) {
+      alert(e?.message || 'Gagal mengekspor laporan lembur');
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const { data: requests = [], isLoading, error, refetch } = useOvertimeRequests();
   const { data: records = [] } = useOvertimeRecords();
@@ -76,6 +95,11 @@ export default function OvertimePage() {
           <h2 className="text-xl font-semibold">Lembur</h2>
           <p className="text-sm text-muted-foreground">Ajukan dan kelola lembur</p>
         </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={handleExportCsv} disabled={exporting}>
+            <FileDown className="mr-2 h-4 w-4" />
+            {exporting ? 'Mengekspor…' : 'Ekspor CSV'}
+          </Button>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild>
             <Button>
@@ -121,6 +145,7 @@ export default function OvertimePage() {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       <div className="relative max-w-sm">

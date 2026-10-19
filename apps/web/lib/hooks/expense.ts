@@ -23,6 +23,8 @@ import {
   rejectLoan,
   getLoanInstallments,
   getLoanAmortizationSchedule,
+  fetchLoanReport,
+  type LoanReport,
 } from '@/lib/api/expense';
 
 export function useExpenseClaims(params?: { page?: number; limit?: number; q?: string }) {
@@ -95,6 +97,14 @@ export function useAddExpenseClaimItem() {
 
 export function useLoans(params?: { page?: number; limit?: number }) {
   return useQuery({ queryKey: ['expense', 'loans', params], queryFn: () => fetchLoans(params) });
+}
+
+export function useLoanReport() {
+  return useQuery<LoanReport>({
+    queryKey: ['expense', 'loans', 'report'],
+    queryFn: () => fetchLoanReport(),
+    retry: false,
+  });
 }
 
 export function useLoan(id: string) {

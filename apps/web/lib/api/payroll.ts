@@ -1,4 +1,4 @@
-import { api } from '@/lib/api';
+import { api, API_BASE, authHeaders } from '@/lib/api';
 import type {
   PayrollPeriod,
   PayrollRun,
@@ -247,6 +247,78 @@ export async function calculateBpjs(data: Record<string, unknown>): Promise<Reco
 
 export async function generateBpjsReport(data: Record<string, unknown>): Promise<Record<string, unknown>> {
   return api.post<Record<string, unknown>>('/payroll/bpjs/report', data);
+}
+
+// ---------------------------------------------------------------------------
+// Payroll Report (dasbor laporan + ekspor)
+// ---------------------------------------------------------------------------
+
+export interface PayrollOverview {
+  generatedAt: string;
+  year: number;
+  run: {
+    id: string;
+    name: string;
+    status: string;
+    periodName: string;
+    periodStart: string | null;
+    periodEnd: string | null;
+  };
+  totals: {
+    headcount: number;
+    baseSalaryTotal: number;
+    grossTotal: number;
+    deductionTotal: number;
+    netTotal: number;
+    bpjsTotal: number;
+    pph21Total: number;
+  };
+  components: {
+    name: string;
+    type: string;
+    total: number;
+    shareOfGross: number;
+    isDeduction: boolean;
+  }[];
+  positions: { position: string; headcount: number; totalGross: number; avgGross: number }[];
+  trend: {
+    id: string;
+    name: string;
+    status: string;
+    periodName: string;
+    headcount: number;
+    gross: number;
+    deductions: number;
+    net: number;
+  }[];
+  reimbursement: { year: number; paidCount: number; paidTotal: number };
+  overtime: { year: number; recordCount: number; payableMinutes: number; payableHours: number };
+  loans: {
+    activeCount: number;
+    totalOutstanding: number;
+    totalDisbursed: number;
+    pendingInstallments: number;
+  };
+}
+
+export async function fetchPayrollOverview(params?: {
+  runId?: string;
+  year?: number;
+}): Promise<PayrollOverview> {
+  return api.get<PayrollOverview>('/payroll/reports/overview', {
+    params: params as Record<string, unknown>,
+  });
+}
+
+/** Ekspor detail payroll run (per karyawan) sebagai blob CSV. */
+export async function exportRunPayrollCsv(runId: string): Promise<Blob> {
+  const res = await fetch(`${API_BASE}/payroll/reports/runs/${runId}/export.csv`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error('Gagal mengekspor laporan payroll');
+  return res.blob();
 }
 
 export async function fetchMonthlyIuran(params: {

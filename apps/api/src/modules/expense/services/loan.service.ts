@@ -266,6 +266,105 @@ export class LoanService {
     return { loan, schedule };
   }
 
+  /**
+   * Laporan pinjaman (mirroring Talenta "monitor pinjaman"):
+   * daftar pinjaman + progres cicilan + sisa kewajiban, plus total agregat.
+   */
+  async getReport(tenantId: string) {
+    const loans = await this.prisma.loan.findMany({
+      where: { tenantId },
+      include: {
+        employee: { select: { id: true, employeeId: true, fullName: true } },
+        installments: { orderBy: { createdAt: 'asc' } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const rows = loans.map((l) => {
+      const paidCount = l.installments.filter((i) => i.status === 'PAID').length;
+      const next = l.installments.find((i) => i.status === 'PENDING');
+      return {
+        id: l.id,
+        employeeId: l.employee?.employeeId ?? l.employeeId,
+        employeeName: l.employee?.fullName ?? '',
+        purpose: l.purpose ?? '',
+        amount: Number(l.amount),
+        installmentCount: l.installmentCount,
+        installmentAmount: Number(l.installmentAmount),
+        paidInstallments: paidCount,
+        pendingInstallments: l.installmentCount - paidCount,
+        remainingBalance: Number(l.remainingBalance),
+        status: String(l.status),
+        startDeductionFrom: l.startDeductionFrom ?? '',
+        nextInstallmentPeriod: next?.periodName ?? '',
+        nextInstallmentAmount: next ? Number(next.amount) : 0,
+        approvedAt: l.approvedAt ?? null,
+        createdAt: l.createdAt,
+      };
+    });
+
+    const active = rows.filter((r) => r.status === 'APPROVED');
+    return {
+      generatedAt: new Date().toISOString(),
+      totals: {
+        totalLoans: rows.length,
+        activeCount: active.length,
+        totalDisbursed: active.reduce((s, r) => s + r.amount, 0),
+        totalOutstanding: active.reduce((s, r) => s + r.remainingBalance, 0),
+        pendingInstallments: rows.reduce((s, r) => s + r.pendingInstallments, 0),
+      },
+      loans: rows,
+    };
+  }
+
+  /** Ekspor laporan pinjaman ke CSV (Excel-compatible). */
+  async exportReportCsv(tenantId: string): Promise<string> {
+    const report = await this.getReport(tenantId);
+    const escape = (v: unknown): string => {
+      const s = v == null ? '' : String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+
+    const header = [
+      'NIK',
+      'Nama Karyawan',
+      'Tujuan',
+      'Jumlah Pinjaman',
+      'Tenor (x cicilan)',
+      'Per Cicilan',
+      'Cicilan Dibayar',
+      'Sisa Kewajiban',
+      'Status',
+      'Mulai Potong',
+      'Cicilan Berikutnya',
+      'Jumlah Cicilan Berikutnya',
+      'Disetujui Pada',
+    ];
+    const lines = [header.join(',')];
+    for (const r of report.loans) {
+      lines.push(
+        [
+          r.employeeId,
+          r.employeeName,
+          r.purpose,
+          r.amount,
+          r.installmentCount,
+          r.installmentAmount,
+          r.paidInstallments,
+          r.remainingBalance,
+          r.status,
+          r.startDeductionFrom,
+          r.nextInstallmentPeriod,
+          r.nextInstallmentAmount,
+          r.approvedAt ? new Date(r.approvedAt).toISOString().slice(0, 10) : '',
+        ]
+          .map((v) => escape(v))
+          .join(','),
+      );
+    }
+    return lines.join('\n');
+  }
+
   private async generateInstallments(tenantId: string, loanId: string, count: number, baseAmount: number) {
     const existing = await this.prisma.loanInstallment.findMany({ where: { loanId, loan: { tenantId } } });
     if (existing.length > 0) return;

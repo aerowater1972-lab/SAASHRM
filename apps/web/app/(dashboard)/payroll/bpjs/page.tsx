@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useBpjsConfigs, useCreateBpjsConfig, useUpdateBpjsConfig, useMonthlyIuran } from '@/lib/hooks/payroll';
+import { useBpjsConfigs, useCreateBpjsConfig, useUpdateBpjsConfig, useMonthlyIuran, useGenerateBpjsReport, usePeriods } from '@/lib/hooks/payroll';
+import { exportToCSV } from '@/lib/export';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { bpjsSchema, type BpjsInput } from '@/lib/schemas/payroll';
@@ -17,7 +18,7 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@
 import { TableSkeleton, EmptyState, ErrorState } from '@/components/ui/data-states';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
-import { Plus, Calculator } from 'lucide-react';
+import { Plus, Calculator, FileDown } from 'lucide-react';
 
 interface BpjsConfig { id: string; name: string; type: string; employeeRate: number; employerRate: number; maxWage?: number; isActive: boolean }
 
@@ -79,6 +80,8 @@ export default function BpjsConfigPage() {
           );
         })}
       </div>
+
+      <MonthlyReportCard />
 
       <div className="flex items-center justify-between">
         <div>
@@ -244,6 +247,106 @@ function IuranPreviewCard() {
                 {r.employeeName ?? empLabel} · Gaji pokok {rp(r.baseSalary)}
               </p>
             </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * Laporan BPJS bulanan (gap vs Talenta: "Laporan pembayaran BPJS Kesehatan
+ * dan BPJS Ketenagakerjaan dibuat otomatis setiap bulan") — pilih periode,
+ * generate laporan, lihat ringkasan, unduh CSV.
+ */
+function MonthlyReportCard() {
+  const { data: periodsData } = usePeriods({ page: 1, limit: 24 } as any);
+  const periods = (periodsData?.data ?? []) as any[];
+  const [periodId, setPeriodId] = useState('');
+  const [report, setReport] = useState<any>(null);
+  const [error, setError] = useState('');
+  const generateMutate = useGenerateBpjsReport();
+  const generating = generateMutate.isPending;
+
+  const rp = (n: unknown) => `Rp ${Number(n || 0).toLocaleString('id-ID')}`;
+
+  async function handleGenerate() {
+    if (!periodId) return;
+    setError('');
+    try {
+      const res = await generateMutate.mutateAsync({ periodId });
+      setReport(res as any);
+    } catch (e: any) {
+      setError(e?.message || 'Gagal membuat laporan BPJS');
+    }
+  }
+
+  function handleDownload() {
+    if (!report) return;
+    const entries = (report.entries ?? []) as any[];
+    const headers = ['NIK', 'Nama Karyawan', 'Iuran Karyawan', 'Iuran Perusahaan', 'Total Gabungan'];
+    const rows = entries.map((e) => [
+      e.employee?.employeeId ?? '',
+      e.employee?.fullName ?? '',
+      Number(e.totals?.employee ?? 0),
+      Number(e.totals?.employer ?? 0),
+      Number(e.totals?.combined ?? 0),
+    ]);
+    rows.push([
+      '',
+      'TOTAL',
+      Number(report.summary?.totalEmployee ?? 0),
+      Number(report.summary?.totalEmployer ?? 0),
+      Number(report.summary?.totalCombined ?? 0),
+    ]);
+    exportToCSV(headers, rows, `bpjs-report-${report.period?.name ?? periodId}`);
+  }
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-sm flex items-center gap-2">
+          <FileDown className="h-4 w-4" /> Laporan Pembayaran BPJS Bulanan
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="grid gap-3 md:grid-cols-3">
+          <select
+            className="border rounded-md px-2 py-1.5 text-sm bg-background"
+            value={periodId}
+            onChange={(e) => setPeriodId(e.target.value)}
+          >
+            <option value="">Pilih periode payroll…</option>
+            {periods.map((p) => (
+              <option key={p.id} value={p.id}>{p.name}</option>
+            ))}
+          </select>
+          <Button size="sm" onClick={handleGenerate} disabled={!periodId || generating}>
+            {generating ? 'Membuat…' : 'Buat Laporan'}
+          </Button>
+          <Button size="sm" variant="outline" onClick={handleDownload} disabled={!report}>
+            <FileDown className="mr-2 h-4 w-4" /> Unduh CSV
+          </Button>
+        </div>
+
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        {report && (
+          <div className="grid gap-3 md:grid-cols-3">
+            <div className="rounded-lg border p-3">
+              <p className="text-xs text-muted-foreground">Iuran Karyawan</p>
+              <p className="text-lg font-bold">{rp(report.summary?.totalEmployee)}</p>
+            </div>
+            <div className="rounded-lg border p-3">
+              <p className="text-xs text-muted-foreground">Iuran Perusahaan</p>
+              <p className="text-lg font-bold">{rp(report.summary?.totalEmployer)}</p>
+            </div>
+            <div className="rounded-lg border p-3 bg-muted/30">
+              <p className="text-xs text-muted-foreground">Total Gabungan</p>
+              <p className="text-lg font-bold">{rp(report.summary?.totalCombined)}</p>
+            </div>
+            <p className="text-xs text-muted-foreground md:col-span-3">
+              {(report.entries ?? []).length} karyawan · Periode: {report.period?.name}
+            </p>
           </div>
         )}
       </CardContent>

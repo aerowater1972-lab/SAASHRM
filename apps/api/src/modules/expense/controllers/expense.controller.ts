@@ -11,7 +11,9 @@ import {
   HttpCode,
   HttpStatus,
   UploadedFile,
+  Res,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery, ApiConsumes } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { TenantId } from '@common/decorators/tenant.decorator';
@@ -293,6 +295,24 @@ export class ExpenseController {
     @CurrentUser() user?: JwtUser,
   ) {
     return this.expenseService.getReportSummary(tenantId, filters, this.viewerOf(user));
+  }
+
+  @Get('reports/export.csv')
+  @Permissions('expense-claims:read')
+  @ApiOperation({ summary: 'Ekspor daftar klaim reimbursement ke CSV' })
+  async reportExportCsv(
+    @TenantId() tenantId: string,
+    @Query() filters: ExpenseFilterDto,
+    @CurrentUser() user: JwtUser | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const csv = await this.expenseService.exportClaimsCsv(tenantId, filters, this.viewerOf(user));
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="reimbursement-report-${new Date().toISOString().slice(0, 10)}.csv"`,
+    );
+    return csv;
   }
 
   // ---- Riwayat, progres approval & pembatalan ----

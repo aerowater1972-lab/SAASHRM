@@ -5,8 +5,10 @@ import {
   Body,
   Param,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { TenantId } from '@common/decorators/tenant.decorator';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
@@ -156,5 +158,25 @@ export class OvertimeRecordsApiController {
     @Query('endDate') endDate: string,
   ) {
     return this.overtimeService.getSummary(tenantId, employeeId, startDate, endDate);
+  }
+
+  @Get('records/export.csv')
+  @Permissions('overtime:read')
+  @ApiOperation({ summary: 'Ekspor rekaman lembur (payableMinutes) ke CSV untuk laporan payroll' })
+  @ApiQuery({ name: 'startDate', required: false })
+  @ApiQuery({ name: 'endDate', required: false })
+  async exportRecordsCsv(
+    @TenantId() tenantId: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Res({ passthrough: true }) res?: Response,
+  ) {
+    const csv = await this.overtimeService.exportRecordsCsv(tenantId, { startDate, endDate });
+    res?.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res?.setHeader(
+      'Content-Disposition',
+      `attachment; filename="overtime-report-${new Date().toISOString().slice(0, 10)}.csv"`,
+    );
+    return csv;
   }
 }

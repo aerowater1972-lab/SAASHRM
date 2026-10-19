@@ -116,6 +116,50 @@ export class OvertimeService {
     });
   }
 
+  /** Ekspor rekaman lembur ke CSV (Excel-compatible) untuk laporan payroll. */
+  async exportRecordsCsv(
+    tenantId: string,
+    filters: { startDate?: string; endDate?: string },
+  ): Promise<string> {
+    const records = await this.findRecords(tenantId, filters);
+
+    const escape = (v: unknown): string => {
+      const s = v == null ? '' : String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+
+    const header = [
+      'Tanggal',
+      'NIK',
+      'Nama Karyawan',
+      'Rencana (menit)',
+      'Aktual (menit)',
+      'Lembur Dibayar (menit)',
+      'Jenis Hari',
+      'Dibayar',
+      'Retroaktif',
+    ];
+    const lines = [header.join(',')];
+    for (const r of records) {
+      lines.push(
+        [
+          new Date(r.date).toISOString().slice(0, 10),
+          (r.employee as any)?.employeeId ?? r.employeeId,
+          (r.employee as any)?.fullName ?? '',
+          r.plannedMinutes,
+          r.actualMinutes,
+          r.payableMinutes,
+          String(r.dayType),
+          r.isPaid ? 'YA' : 'TIDAK',
+          r.isRetroactive ? 'YA' : 'TIDAK',
+        ]
+          .map((v) => escape(v))
+          .join(','),
+      );
+    }
+    return lines.join('\n');
+  }
+
   async findAllRequests(tenantId: string, filters: { employeeId?: string; status?: RequestStatus; startDate?: string; endDate?: string }) {
     const where: Prisma.OvertimeRequestWhereInput = { tenantId };
 

@@ -6,7 +6,9 @@ import {
   Body,
   Param,
   Query,
+  Res,
   UseGuards} from '@nestjs/common';
+import { Response } from 'express';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { PermissionGuard } from '@common/guards/permission.guard';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
@@ -43,6 +45,30 @@ export class LoanController {
     @Query() filters: LoanFilterDto,
   ) {
     return this.loanService.findAll(tenantId, filters);
+  }
+
+  // Catatan: dideklarasikan SEBELUM 'loans/:id' agar tidak tertangkap route param.
+  @Get('loans/report')
+  @Permissions('loans:read')
+  @ApiOperation({ summary: 'Laporan pinjaman: daftar, progres cicilan, sisa kewajiban' })
+  getReport(@TenantId() tenantId: string) {
+    return this.loanService.getReport(tenantId);
+  }
+
+  @Get('loans/report/export.csv')
+  @Permissions('loans:read')
+  @ApiOperation({ summary: 'Ekspor laporan pinjaman ke CSV' })
+  async exportReportCsv(
+    @TenantId() tenantId: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const csv = await this.loanService.exportReportCsv(tenantId);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="loan-report-${new Date().toISOString().slice(0, 10)}.csv"`,
+    );
+    return csv;
   }
 
   @Get('loans/:id')

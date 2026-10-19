@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useRun, useRunSummary, usePayslips, useProcessRun, useApproveRun, usePublishRun, useGenerateRunBankTransfer } from '@/lib/hooks/payroll';
+import { exportRunPayrollCsv } from '@/lib/api/payroll';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -60,6 +61,22 @@ export default function PayrollRunDetailPage() {
     finally { setActionLoading(false); }
   }
 
+  const [exporting, setExporting] = useState(false);
+
+  async function handleExportDetail() {
+    setExporting(true); setActionError('');
+    try {
+      const blob = await exportRunPayrollCsv(params.id as string);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `payroll-report-${((run as any)?.name ?? params.id).replace(/[^a-zA-Z0-9_-]+/g, '-').toLowerCase()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e: any) { setActionError(e.message || 'Gagal mengekspor detail payroll'); }
+    finally { setExporting(false); }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-2">
@@ -99,6 +116,9 @@ export default function PayrollRunDetailPage() {
             <Button variant="outline" size="sm" onClick={() => handleRunAction('generate-bank-transfer')} disabled={actionLoading}><Download className="mr-1 h-4 w-4" />Bank File</Button>
           </>
         )}
+        <Button variant="outline" size="sm" onClick={handleExportDetail} disabled={exporting}>
+          <Download className="mr-1 h-4 w-4" />{exporting ? 'Mengekspor…' : 'Ekspor Detail (CSV)'}
+        </Button>
       </div>
 
       {/* Employee table */}
