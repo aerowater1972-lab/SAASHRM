@@ -10,6 +10,7 @@ import {
   Users,
   Building2,
   DollarSign,
+  Calendar,
   CalendarCheck,
   Clock,
   Wallet,
@@ -173,6 +174,7 @@ const navItems: NavGroup[] = [
     items: [
       { href: '/announcements', label: 'Pengumuman', icon: Bell },
       { href: '/documents', label: 'Kelola Dokumen', icon: FileText },
+      { href: '/event-calendar', label: 'Event Calendar', icon: Calendar, permission: 'event-calendar:view' },
     ],
   },
   {

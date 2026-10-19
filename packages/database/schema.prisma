@@ -92,6 +92,7 @@ model Tenant {
   forumReactions           ForumReaction[]
   forumMentions            ForumMention[]
   forumReports             ForumReport[]
+  eventCalendars           EventCalendar[]
   // Compensation Management Extensions (GAP-06)
   compAdjustmentMatrices   CompAdjustmentMatrix[]
   compEligibilityCriterias CompEligibilityCriteria[]
@@ -187,6 +188,7 @@ model User {
   forumReactionsGiven       ForumReaction[]
   forumReportsCreated       ForumReport[]       @relation("forum_reporter")
   forumReportsReviewed      ForumReport[]       @relation("forum_reviewer")
+  eventCalendarsCreated     EventCalendar[]
   // Compensation Management (GAP-06)
   compReviewCyclesCreated   CompReviewCycle[]   @relation("comp_cycle_creator")
   compReviewCyclesApproved  CompReviewCycle[]   @relation("comp_cycle_approver")
@@ -704,6 +706,7 @@ model Employee {
   tasksAssigned                  Task[]                      @relation("task_assignee")
   taskComments                   TaskComment[]
   forumMentionsReceived          ForumMention[]
+  eventCalendars                 EventCalendar[]
   // Compensation Management (GAP-06)
   compAdjustments                CompAdjustment[]
   compBonuses                    CompBonus[]
@@ -4453,6 +4456,43 @@ enum AnnouncementStatus {
   SCHEDULED
   PUBLISHED
   ARCHIVED
+}
+
+// =======================================================================
+// INTERNAL COMMUNICATION - Event Calendar (Talenta parity: Event Calendar, Reminder)
+// Tracks birthdays, work anniversaries, contract renewals, onboarding, company events
+// =======================================================================
+model EventCalendar {
+  id             String           @id @default(uuid())
+  tenantId       String
+  title          String
+  description    String?
+  type           EventType        @default(OTHER)
+  eventDate      DateTime
+  isRecurring    Boolean          @default(false)
+  reminderDaysAhead Json         @default("[]") // [7, 3, 1] days before event to send reminders
+  relatedEmployeeId String?
+  relatedEmployee  Employee?     @relation(fields: [relatedEmployeeId], references: [id], onDelete: SetNull)
+  createdById    String
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  deletedAt      DateTime?
+
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  createdBy User    @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, type, eventDate])
+  @@index([tenantId, eventDate])
+  @@index([tenantId, relatedEmployeeId])
+}
+
+enum EventType {
+  BIRTHDAY
+  WORK_ANNIVERSARY
+  CONTRACT_RENEWAL
+  ONBOARDING
+  COMPANY_EVENT
+  OTHER
 }
 
 // =======================================================================

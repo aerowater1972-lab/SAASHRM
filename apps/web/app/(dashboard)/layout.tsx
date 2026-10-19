@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { Sidebar } from '@/components/sidebar';
 import { TopBar } from '@/components/topbar';
+import { EventCalendarAlarmBanner } from '@/components/event-calendar-alarm-banner';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -35,6 +36,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="flex flex-1 flex-col overflow-hidden">
         <TopBar onMenuClick={() => setMobileOpen(true)} />
         <main id="main-content" aria-label="Konten utama" className="flex-1 overflow-auto p-4 lg:p-6">
+          <EventCalendarAlarmBanner days="30" />
           {children}
         </main>
       </div>

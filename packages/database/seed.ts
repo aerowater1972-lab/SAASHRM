@@ -461,6 +461,8 @@ async function main() {
     'forum:manage',
     'forum:view',
     'forum:create',
+    'event-calendar:manage',
+    'event-calendar:view',
     'compensation:manage',
     'compensation:view',
     'compensation:approve',

@@ -204,6 +204,11 @@ export class NotificationService {
         return { title: 'Leave Approved', body: `Leave request for ${payload.startDate} to ${payload.endDate} has been approved.` };
       case 'leave.rejected':
         return { title: 'Leave Rejected', body: `Leave request was rejected. Reason: ${payload.reason}.` };
+      case 'event-calendar.reminder':
+        return {
+          title: `Pengingat: ${payload.title}`,
+          body: `Acara "${payload.title}" akan berlangsung pada ${payload.eventDate} (${payload.reminderDay} hari lagi).`,
+        };
       default:
         return null;
     }
