@@ -79,6 +79,7 @@ const navItems: NavGroup[] = [
   {
     group: 'Platform Console',
     items: [
+      { href: '/admin/platform/overview', label: 'Overview', icon: LayoutDashboard, permission: 'platform:health:read' },
       { href: '/admin/tenants', label: 'Tenants', icon: Building2, permission: 'platform:tenant:read' },
       { href: '/admin/platform/health', label: 'Platform Health', icon: Activity, permission: 'platform:health:read' },
       { href: '/admin/platform/incidents', label: 'Incidents', icon: AlertTriangle, permission: 'platform:incident:read' },

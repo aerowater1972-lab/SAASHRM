@@ -79,8 +79,10 @@ function collectPaths(node: OrgChartNodeData, query: string, path: string[] = []
   return hits;
 }
 
-function truncate(s: string, n: number) {
-  return s.length > n ? s.slice(0, n - 1) + '…' : s;
+function truncate(s: unknown, n: number): string {
+  if (s == null || s === undefined) return '';
+  const str = String(s);
+  return str.length > n ? str.slice(0, n - 1) + '…' : str;
 }
 
 const TYPE_STYLE: Record<string, { stroke: string; fill: string; badge: string }> = {
