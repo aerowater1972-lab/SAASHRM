@@ -5,6 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '@common/prisma/prisma.service';
+import { BillingService } from '@modules/billing/services/billing.service';
 import { paginate, Paginated } from '@common/prisma/pagination.util';
 import { encrypt } from '@common/util/encryption.util';
 import { CreateEmployeeDto } from '../dto/create-employee.dto';
@@ -14,9 +15,15 @@ import { Prisma, EmployeeStatus, Employee } from '@prisma/client';
 
 @Injectable()
 export class EmployeeService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly billingService: BillingService,
+  ) {}
 
   async create(tenantId: string, dto: CreateEmployeeDto) {
+    // Enforce kuota paket sebelum membuat karyawan baru.
+    await this.billingService.assertEmployeeQuota(tenantId);
+
     const employeeId = dto.employeeId ?? (await this.generateEmployeeId(tenantId));
 
     this.validateIdentityNumbers(dto.idCardNumber, dto.taxIdNumber);
@@ -347,6 +354,9 @@ export class EmployeeService {
     notes?: string,
   ) {
     await this.findOne(tenantId, employeeId);
+
+    // Enforce kuota storage paket sebelum menyimpan berkas.
+    await this.billingService.assertStorageQuota(tenantId, file?.size ?? 0);
 
     return this.prisma.employeeDocument.create({
       data: {

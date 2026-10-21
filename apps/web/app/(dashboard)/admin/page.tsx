@@ -15,6 +15,10 @@ import {
   ListTodo,
   Users,
   Upload,
+  Package,
+  CreditCard,
+  Receipt,
+  BarChart3,
 } from 'lucide-react';
 
 const adminModules = [
@@ -28,6 +32,10 @@ const adminModules = [
   { href: '/admin/feature-flags', label: 'Feature Flags', icon: Flag, desc: 'Aktifkan/nonaktifkan fitur secara dinamis' },
   { href: '/admin/leave-types', label: 'Tipe Cuti & Izin', icon: ListTodo, desc: 'Konfigurasi jenis cuti dan izin' },
   { href: '/admin/tenants', label: 'Tenants', icon: Building2, desc: 'Manajemen multi-tenant' },
+  { href: '/admin/platform/plans', label: 'Paket Langganan', icon: Package, desc: 'Paket, harga, dan kuota tenant' },
+  { href: '/admin/platform/subscriptions', label: 'Langganan', icon: CreditCard, desc: 'Status langganan tiap tenant' },
+  { href: '/admin/platform/invoices', label: 'Invoice', icon: Receipt, desc: 'Penagihan langganan' },
+  { href: '/admin/platform/usage', label: 'Penggunaan', icon: BarChart3, desc: 'Karyawan aktif dan storage' },
   { href: '/admin/integrations', label: 'Integrations', icon: Workflow, desc: 'Integrasi dengan sistem eksternal' },
   { href: '/admin/workflows', label: 'Workflows', icon: Workflow, desc: 'Alur persetujuan dan notifikasi' },
   { href: '/admin/import', label: 'Import CSV', icon: Upload, desc: 'Impor data karyawan dari file CSV' },

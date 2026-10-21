@@ -1,0 +1,16 @@
+import { Global, Module } from '@nestjs/common';
+import { IntegrationsModule } from '@modules/integrations/integrations.module';
+import { BillingController } from './controllers/billing.controller';
+import { PaymentWebhookController } from './controllers/payment-webhook.controller';
+import { BillingService } from './services/billing.service';
+import { PaymentWebhookService } from './services/payment-webhook.service';
+import { PdfInvoiceService } from './services/pdf-invoice.service';
+
+@Global()
+@Module({
+  imports: [IntegrationsModule],
+  controllers: [BillingController, PaymentWebhookController],
+  providers: [BillingService, PaymentWebhookService, PdfInvoiceService],
+  exports: [BillingService, PaymentWebhookService, PdfInvoiceService],
+})
+export class BillingModule {}

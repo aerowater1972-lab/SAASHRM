@@ -9,8 +9,13 @@ import {
   assignRoleToUser,
   removeRoleFromUser,
   fetchTenants,
+  fetchTenantsPage,
   createTenant,
   updateTenant,
+  suspendTenant,
+  reactivateTenant,
+  deleteTenant,
+  restoreTenant,
   fetchUsers,
   createUser,
   updateUser,
@@ -87,8 +92,28 @@ export function useRemoveRoleFromUser() {
   });
 }
 
-export function useTenants() {
-  return useQuery({ queryKey: ['admin', 'tenants'], queryFn: fetchTenants });
+export function useTenants(params?: {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: string;
+}) {
+  return useQuery({
+    queryKey: ['admin', 'tenants', params],
+    queryFn: () => fetchTenants(params),
+  });
+}
+
+export function useTenantsPage(params?: {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: string;
+}) {
+  return useQuery({
+    queryKey: ['admin', 'tenants-page', params],
+    queryFn: () => fetchTenantsPage(params),
+  });
 }
 
 export function useCreateTenant() {
@@ -97,6 +122,37 @@ export function useCreateTenant() {
     mutationFn: (data: CreateTenantInput) => createTenant(data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'tenants'] }),
   });
+}
+
+function useTenantLifecycleMutation<TArgs>(
+  mutationFn: (args: TArgs) => Promise<unknown>,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin', 'tenants'] });
+      qc.invalidateQueries({ queryKey: ['admin', 'tenants-page'] });
+    },
+  });
+}
+
+export function useSuspendTenant() {
+  return useTenantLifecycleMutation(({ id, reason }: { id: string; reason: string }) =>
+    suspendTenant(id, reason),
+  );
+}
+
+export function useReactivateTenant() {
+  return useTenantLifecycleMutation((id: string) => reactivateTenant(id));
+}
+
+export function useDeleteTenant() {
+  return useTenantLifecycleMutation((id: string) => deleteTenant(id));
+}
+
+export function useRestoreTenant() {
+  return useTenantLifecycleMutation((id: string) => restoreTenant(id));
 }
 
 export function useUsers(params?: { page?: number; limit?: number; status?: string; search?: string }, enabled = true) {

@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsOptional, IsArray, IsUUID, IsEnum, IsBoolean, IsDateString, IsInt } from 'class-validator';
 import { Type } from 'class-transformer';
-import { DocumentStatus, DocumentAction, SignatureStatus, DocumentAccessLevel, DocumentPermissionType } from '@prisma/client';
+import { DocumentStatus, DocumentAction, SignatureStatus, DocumentAccessLevel, DocumentPermissionType, DocumentVariableType, DocumentGenerationStatus } from '@prisma/client';
 
 export class CreateDocumentCategoryDto {
   @ApiProperty({ description: 'Category name' })
@@ -232,4 +232,181 @@ export class LogDocumentActivityDto {
   @IsOptional()
   @IsString()
   ipAddress?: string;
+}
+
+// =======================================================================
+// DOCUMENT TEMPLATE - Variable & Generation DTOs (Talenta document-template parity)
+// =======================================================================
+
+export class TemplateVariableDto {
+  @ApiProperty({ description: 'Variable ID' })
+  id!: string;
+
+  @ApiProperty({ description: 'Variable name (e.g. employee_name)' })
+  name!: string;
+
+  @ApiProperty({ description: 'Human readable label (e.g. Nama Karyawan)' })
+  label!: string;
+
+  @ApiProperty({ description: 'Variable type', enum: DocumentVariableType })
+  type!: DocumentVariableType;
+
+  @ApiPropertyOptional({ description: 'Variable description' })
+  description?: string;
+
+  @ApiProperty({ description: 'Is required', default: false })
+  isRequired!: boolean;
+
+  @ApiPropertyOptional({ description: 'Default value' })
+  defaultValue?: string;
+
+  @ApiProperty({ description: 'Sort order', default: 0 })
+  sortOrder!: number;
+
+  @ApiProperty({ description: 'Created at' })
+  createdAt!: Date;
+}
+
+export class CreateTemplateVariableDto {
+  @ApiProperty({ description: 'Variable name (e.g. employee_name)' })
+  @IsString()
+  name!: string;
+
+  @ApiProperty({ description: 'Human readable label' })
+  @IsString()
+  label!: string;
+
+  @ApiProperty({ description: 'Variable type', enum: DocumentVariableType })
+  @IsEnum(DocumentVariableType)
+  type!: DocumentVariableType;
+
+  @ApiPropertyOptional({ description: 'Variable description' })
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @ApiPropertyOptional({ description: 'Is required', default: false })
+  @IsOptional()
+  @IsBoolean()
+  isRequired?: boolean;
+
+  @ApiPropertyOptional({ description: 'Default value' })
+  @IsOptional()
+  @IsString()
+  defaultValue?: string;
+
+  @ApiPropertyOptional({ description: 'Sort order', default: 0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  sortOrder?: number;
+}
+
+export class UpdateTemplateVariableDto {
+  @ApiPropertyOptional({ description: 'Variable name' })
+  @IsOptional()
+  @IsString()
+  name?: string;
+
+  @ApiPropertyOptional({ description: 'Human readable label' })
+  @IsOptional()
+  @IsString()
+  label?: string;
+
+  @ApiPropertyOptional({ description: 'Variable type', enum: DocumentVariableType })
+  @IsOptional()
+  @IsEnum(DocumentVariableType)
+  type?: DocumentVariableType;
+
+  @ApiPropertyOptional({ description: 'Variable description' })
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @ApiPropertyOptional({ description: 'Is required' })
+  @IsOptional()
+  @IsBoolean()
+  isRequired?: boolean;
+
+  @ApiPropertyOptional({ description: 'Default value' })
+  @IsOptional()
+  @IsString()
+  defaultValue?: string;
+
+  @ApiPropertyOptional({ description: 'Sort order' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  sortOrder?: number;
+}
+
+export class GenerateFromTemplateDto {
+  @ApiProperty({ description: 'Target employee ID' })
+  @IsUUID()
+  employeeId!: string;
+
+  @ApiPropertyOptional({
+    description: 'Variable values (key = variable name, value = rendered value)',
+    type: 'object',
+    additionalProperties: true,
+  })
+  @IsOptional()
+  variableValues?: Record<string, string>;
+}
+
+export class BulkGenerateFromTemplateDto {
+  @ApiProperty({ description: 'Target employee IDs' })
+  @IsArray()
+  @IsUUID('4', { each: true })
+  employeeIds!: string[];
+
+  @ApiPropertyOptional({
+    description: 'Variable values per employee (key = employeeId, value = variable values map)',
+    type: 'object',
+    additionalProperties: true,
+  })
+  @IsOptional()
+  variableValuesMap?: Record<string, Record<string, string>>;
+}
+
+export class PreviewTemplateDto {
+  @ApiPropertyOptional({
+    description: 'Variable values for preview (key = variable name, value = rendered value)',
+    type: 'object',
+    additionalProperties: true,
+  })
+  @IsOptional()
+  variableValues?: Record<string, string>;
+}
+
+export class DocumentGenerationDto {
+  @ApiProperty({ description: 'Generation ID' })
+  id!: string;
+
+  @ApiProperty({ description: 'Template ID' })
+  templateId!: string;
+
+  @ApiPropertyOptional({ description: 'Employee ID' })
+  employeeId?: string;
+
+  @ApiProperty({ description: 'Status', enum: DocumentGenerationStatus })
+  status!: DocumentGenerationStatus;
+
+  @ApiPropertyOptional({ description: 'Generated document ID' })
+  generatedDocumentId?: string;
+
+  @ApiPropertyOptional({ description: 'Variable values used' })
+  variableValues?: Record<string, string>;
+
+  @ApiPropertyOptional({ description: 'Rendered content' })
+  renderedContent?: string;
+
+  @ApiPropertyOptional({ description: 'Error message' })
+  errorMessage?: string;
+
+  @ApiProperty({ description: 'Generated at' })
+  generatedAt?: Date;
+
+  @ApiProperty({ description: 'Created at' })
+  createdAt!: Date;
 }

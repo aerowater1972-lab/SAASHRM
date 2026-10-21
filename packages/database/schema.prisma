@@ -60,6 +60,8 @@ model Tenant {
   successionPlans          SuccessionPlan[]
   territoryViolations      TerritoryViolation[]
   engagementSurveys        EngagementSurvey[]
+  forms                    Form[]
+  formResponses            FormResponse[]
   manpowerPlans            ManpowerPlan[]
   GrievanceCase            GrievanceCase[]
   BipartiteSession         BipartiteSession[]
@@ -102,6 +104,11 @@ model Tenant {
   compReviewCycles         CompReviewCycle[]
   compAdjustments          CompAdjustment[]
   timesheetEntries         TimesheetEntry[]
+  documentTemplateVariables DocumentTemplateVariable[]
+  documentGenerations       DocumentGeneration[]
+  subscriptions             TenantSubscription[]
+  invoices                  Invoice[]
+  usageSnapshots            TenantUsageSnapshot[]
 }
 
 model TenantEntity {
@@ -147,6 +154,7 @@ model User {
   lastLoginAt  DateTime?
   mfaEnabled   Boolean    @default(false)
   mfaSecret    String?
+  isPlatformAdmin Boolean @default(false) // control-plane identity; never settable by tenant admins
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
   deletedAt    DateTime?
@@ -648,6 +656,7 @@ model Employee {
   employeeBenefits               EmployeeBenefit[]
   loans                          Loan[]
   resignationRequests            ResignationRequest[]
+  offboardingMilestones          OffboardingMilestone[]
   trainingParticipants           TrainingParticipant[]
   certifications                 Certification[]
   applications                   Application[]
@@ -714,6 +723,7 @@ model Employee {
   timesheetEntries               TimesheetEntry[]
   // Live tracking: wilayah kerja lapangan per karyawan
   fieldTerritories               FieldTerritory[]
+  documentGenerations            DocumentGeneration[]
 
   @@unique([tenantId, employeeId])
   @@unique([tenantId, email])
@@ -748,21 +758,25 @@ model Employment {
 }
 
 model EmployeeDocument {
-  id         String         @id @default(uuid())
-  employeeId String
-  type       DocumentType // KTP, NPWP, IJAZAH, KONTRAK, etc
-  fileName   String
-  fileUrl    String
-  fileSize   Int?
-  mimeType   String?
-  version    Int            @default(1)
-  status     DocumentStatus @default(ACTIVE)
-  expiresAt  DateTime?
-  notes      String?
-  uploadedAt DateTime       @default(now())
-  updatedAt  DateTime       @updatedAt
+  id          String         @id @default(uuid())
+  employeeId  String
+  type        DocumentType // KTP, NPWP, IJAZAH, KONTRAK, etc
+  fileName    String
+  fileUrl     String
+  fileSize    Int?
+  mimeType    String?
+  version     Int            @default(1)
+  status      DocumentStatus @default(ACTIVE)
+  expiresAt   DateTime?
+  notes       String?
+  uploadedAt  DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  documentId  String?        // Link to company Document (generated from template)
+  document    Document?      @relation(fields: [documentId], references: [id], onDelete: SetNull)
 
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@index([documentId])
 }
 
 model EmployeeContact {
@@ -3214,6 +3228,7 @@ model ResignationRequest {
   employee             Employee              @relation(fields: [employeeId], references: [id], onDelete: Restrict)
   exitInterview        ExitInterview?
   offboardingTasks     OffboardingTask[]
+  offboardingMilestones OffboardingMilestone[]
   finalSettlement      FinalSettlement?
   ClearanceCertificate ClearanceCertificate?
 }
@@ -3281,6 +3296,34 @@ model ClearanceCertificate {
   @@index([tenantId, employeeId])
   @@index([tenantId, status])
 }
+
+
+model OffboardingMilestone {
+  id               String    @id @default(uuid())
+  tenantId         String
+  resignationId    String
+  employeeId       String
+  milestoneDate    DateTime
+  taskName         String
+  category         OffboardingCategory @default(ASSET)
+  details          String?
+  assignedTo       String?
+  status           TaskStatus @default(PENDING)
+  completedAt      DateTime?
+  completedBy      String?
+  notes            String?
+  orderIndex       Int        @default(0)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  resignation ResignationRequest @relation(fields: [resignationId], references: [id], onDelete: Cascade)
+  employee    Employee           @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, resignationId, milestoneDate])
+  @@index([tenantId, status])
+  @@index([tenantId, employeeId, milestoneDate])
+}
+
 
 model Alumni {
   id                   String    @id @default(uuid())
@@ -4282,6 +4325,10 @@ model Document {
   signatures  DocumentSignature[]
   permissions DocumentPermission[]
   activities  DocumentActivity[]
+  templateVariables DocumentTemplateVariable[]
+  employeeDocuments EmployeeDocument[]
+  templateGenerations DocumentGeneration[] @relation("TemplateGenerations")
+  generatedDocuments DocumentGeneration[] @relation("GeneratedDocuments")
 
   @@index([tenantId, status])
   @@index([tenantId, categoryId])
@@ -4361,6 +4408,71 @@ model DocumentActivity {
   @@index([userId, createdAt(sort: Desc)])
 }
 
+// =======================================================================
+// DOCUMENT TEMPLATE - Variable & Generation (Talenta document-template parity)
+// =======================================================================
+
+enum DocumentVariableType {
+  TEXT
+  DATE
+  NUMBER
+  CURRENCY
+  BOOLEAN
+}
+
+enum DocumentGenerationStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+model DocumentTemplateVariable {
+  id            String              @id @default(uuid())
+  tenantId      String
+  documentId    String              // Template document (isTemplate = true)
+  name          String              // Variable name, e.g. employee_name
+  label         String              // Human readable label, e.g. Nama Karyawan
+  type          DocumentVariableType @default(TEXT)
+  description   String?
+  isRequired    Boolean             @default(false)
+  defaultValue  String?
+  sortOrder     Int                 @default(0)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  tenant  Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  document Document   @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, name])
+  @@index([tenantId])
+  @@index([documentId])
+}
+
+model DocumentGeneration {
+  id                 String                   @id @default(uuid())
+  tenantId           String
+  templateId         String                   // Source template document
+  employeeId         String?                  // Target employee (nullable for bulk/general)
+  generatedDocumentId String?                // Resulting Document
+  status             DocumentGenerationStatus @default(PENDING)
+  variableValues     Json?                    // Values used to render template
+  renderedContent    String?                  // Final rendered content
+  errorMessage       String?
+  generatedAt        DateTime?
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+
+  tenant            Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  template          Document    @relation("TemplateGenerations", fields: [templateId], references: [id], onDelete: Restrict)
+  employee          Employee?   @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  generatedDocument Document?   @relation("GeneratedDocuments", fields: [generatedDocumentId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@index([templateId])
+  @@index([employeeId])
+  @@index([status])
+}
+
 model Announcement {
   id                  String               @id @default(uuid())
   tenantId            String
@@ -4425,6 +4537,7 @@ enum DocumentAction {
   SHARED
   COMMENTED
   VERSION_CREATED
+  GENERATED
 }
 
 enum AnnouncementType {
@@ -4752,6 +4865,102 @@ model ManpowerPlanItem {
 }
 
 // Add relation to JobRequisition for manpower plan linkage
+
+// =======================================================================
+// FORMS / SURVEYS / POLLS MODULE (Talenta-style forms)
+// =======================================================================
+
+model Form {
+  id                   String     @id @default(uuid())
+  tenantId             String
+  title                String
+  description          String?
+  type                 FormType   @default(FORM)
+  status               FormStatus @default(DRAFT)
+  isAnonymous          Boolean    @default(false)
+  allowMultipleResponses Boolean   @default(true)
+  targetScope          String? // JSON: { departmentIds: [], gradeIds: [], employeeIds: [] } — distribution scope
+  shareToken           String?    @unique // public share link token
+  startDate            DateTime?
+  endDate              DateTime?
+  thankYouMessage      String?
+  settings             Json       @default("{}") // e.g. { showProgressBar, shuffleFields, redirectUrl }
+  createdBy            String
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+  deletedAt            DateTime?
+
+  tenant    Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  fields    FormField[]
+  responses FormResponse[]
+
+  @@index([tenantId, status])
+  @@index([tenantId, type, status])
+}
+
+model FormField {
+  id        String  @id @default(uuid())
+  formId    String
+  label     String
+  description String?
+  fieldType FormFieldType
+  options   Json? // JSON array for choice fields: ["Option 1", "Option 2"]
+  isRequired Boolean  @default(false)
+  order     Int       @default(0)
+  placeholder String?
+  validation Json? // e.g. { minLength: 2, maxLength: 500, min: 0, max: 10 }
+  conditionalLogic Json? // show only when matched: { fieldId, operator: 'equals'|'not_equals'|'in'|'not_in'|'is_answered', value }
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  form Form @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  @@index([formId, order])
+}
+
+model FormResponse {
+  id             String   @id @default(uuid())
+  tenantId       String
+  formId         String
+  respondentId   String? // employeeId when identified; null for anonymous
+  respondentName String?
+  answers        Json // { fieldId: value, ... }
+  durationMs     Int? // time spent filling, from client
+  submittedAt    DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  form   Form   @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, formId])
+  @@index([formId, respondentId])
+}
+
+enum FormType {
+  FORM
+  SURVEY
+  POLL
+}
+
+enum FormStatus {
+  DRAFT
+  ACTIVE
+  CLOSED
+  ARCHIVED
+}
+
+enum FormFieldType {
+  TEXT
+  TEXTAREA
+  NUMBER
+  DATE
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  DROPDOWN
+  RATING
+  LIKERT_5
+  NPS
+  BOOLEAN
+}
 
 // =======================================================================
 // OUTSOURCING / EOR MODULE
@@ -5286,6 +5495,238 @@ enum ProjectTaskPriority {
   HIGH
   URGENT
 }
+
+// =======================================================================
+// PLATFORM SUBSCRIPTION & BILLING (Fase 1 SaaS — Owner)
+// Katalog paket, langganan tenant, invoice, dan snapshot usage untuk
+// enforcement kuota + penagihan. Terpisah dari field legacy Tenant.package.
+// =======================================================================
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  SUSPENDED
+  CANCELLED
+}
+
+enum BillingCycle {
+  MONTHLY
+  ANNUAL
+}
+
+enum InvoiceStatus {
+  DRAFT
+  OPEN
+  PAID
+  VOID
+  OVERDUE
+}
+
+model SubscriptionPlan {
+  id            String   @id @default(uuid())
+  code          String   @unique // STANDARD | PROFESSIONAL | ENTERPRISE | CUSTOM
+  name          String
+  priceMonthly  Decimal  @db.Decimal(14, 2)
+  priceAnnual   Decimal  @db.Decimal(14, 2)
+  maxEmployees  Int // 0 = unlimited
+  maxStorageMb  Int // 0 = unlimited
+  features      Json?    @default("{}") // daftar fitur/entitlement paket
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  subscriptions TenantSubscription[]
+}
+
+model TenantSubscription {
+  id                 String             @id @default(uuid())
+  tenantId           String
+  planId             String
+  status             SubscriptionStatus @default(TRIAL)
+  billingCycle       BillingCycle       @default(MONTHLY)
+  trialEndsAt        DateTime?
+  currentPeriodStart DateTime           @default(now())
+  currentPeriodEnd   DateTime
+  gracePeriodDays    Int                @default(7)
+  cancelAt           DateTime?
+  cancelReason       String?
+  suspendedReason    String?
+  lastDunningAt      DateTime?
+  lastInvoiceAt      DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  tenant   Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  plan     SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  invoices Invoice[]
+
+  @@index([tenantId, status])
+  @@index([status, currentPeriodEnd])
+}
+
+model Invoice {
+  id             String        @id @default(uuid())
+  tenantId       String
+  subscriptionId String
+  number         String        @unique // INV/2026/0001
+  amount         Decimal       @db.Decimal(14, 2) // total tagihan (subtotal + pajak)
+  subtotal       Decimal?      @db.Decimal(14, 2)
+  taxRate        Float         @default(0)
+  taxAmount      Decimal       @default(0) @db.Decimal(14, 2)
+  currency       String        @default("IDR")
+  notes          String?
+  periodStart    DateTime?
+  periodEnd      DateTime?
+  status         InvoiceStatus @default(DRAFT)
+  dueAt          DateTime
+  paidAt         DateTime?
+  paymentRef     String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  tenant       Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  subscription TenantSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  items        InvoiceItem[]
+
+  @@index([tenantId, status])
+  @@index([status, dueAt])
+  @@index([subscriptionId, periodStart, periodEnd])
+}
+
+model InvoiceItem {
+  id          String   @id @default(uuid())
+  invoiceId   String
+  description String
+  quantity    Decimal  @default(1) @db.Decimal(12, 2)
+  unitPrice   Decimal  @db.Decimal(14, 2)
+  amount      Decimal  @db.Decimal(14, 2)
+  createdAt   DateTime @default(now())
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+}
+
+model InvoiceSequence {
+  year       Int      @id
+  lastNumber Int      @default(0)
+  updatedAt  DateTime @updatedAt
+}
+
+model PlatformAccessLog {
+  id         String   @id @default(uuid())
+  actorId    String
+  actorEmail String?
+  tenantId   String?
+  action     String
+  resource   String
+  resourceId String?
+  method     String?
+  path       String?
+  statusCode Int?
+  ipAddress  String?
+  userAgent  String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([resource, resourceId])
+}
+
+model PlatformAuditEntry {
+  id          String   @id @default(uuid())
+  sequence    Int      @unique
+  previousHash String
+  hash        String
+  actorId     String
+  actorEmail  String?
+  tenantId    String?
+  action      String
+  resource    String
+  resourceId  String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([sequence])
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([tenantId, createdAt])
+}
+
+model PlatformIncident {
+  id               String    @id @default(uuid())
+  type             String // HEALTH, BILLING, INTEGRATION, SECURITY, SUPPORT
+  severity         String    @default("MEDIUM") // LOW, MEDIUM, HIGH, CRITICAL
+  status           String    @default("OPEN") // OPEN, ACKNOWLEDGED, RESOLVED
+  title            String
+  description      String?
+  affectedTenants  Int       @default(0)
+  metadata         Json?
+  detectedAt       DateTime  @default(now())
+  acknowledgedAt   DateTime?
+  resolvedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([status, detectedAt])
+  @@index([severity, status])
+}
+
+model SupportTicket {
+  id              String    @id @default(uuid())
+  number          String    @unique
+  tenantId        String
+  subject         String
+  description     String
+  category        String?
+  priority        String    @default("NORMAL") // LOW, NORMAL, HIGH, URGENT
+  status          String    @default("OPEN") // OPEN, IN_PROGRESS, WAITING_CUSTOMER, RESOLVED, CLOSED
+  assignedToId    String?
+  createdById     String?
+  resolution      String?
+  slaDueAt        DateTime?
+    firstResponseAt DateTime?
+    resolvedAt      DateTime?
+    createdAt       DateTime  @default(now())
+    updatedAt       DateTime  @updatedAt
+
+    notes SupportTicketNote[]
+
+    @@index([tenantId, status])
+    @@index([status, priority])
+    @@index([assignedToId, status])
+  }
+
+  model SupportTicketNote {
+    id          String   @id @default(uuid())
+    ticketId    String
+    authorId    String?
+    authorName  String?
+    body        String
+    internal    Boolean  @default(true)
+    createdAt   DateTime @default(now())
+
+    ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+    @@index([ticketId, createdAt])
+  }
+
+model TenantUsageSnapshot {
+  id              String   @id @default(uuid())
+  tenantId        String
+  date            DateTime @db.Date
+  activeEmployees Int      @default(0)
+  storageMb       Float    @default(0)
+  createdAt       DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, date])
+  @@index([tenantId, date(sort: Desc)])
+}
+
 
 model Project {
   id           String          @id @default(uuid())

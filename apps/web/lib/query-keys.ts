@@ -109,6 +109,14 @@ export const queryKeys = {
     results: (id: string) => ['feedback360', 'results', id] as const,
     employeeSummary: (employeeId: string) => ['feedback360', 'employee-summary', employeeId] as const,
   },
+  forms: {
+    all: ['forms'] as const,
+    list: (params?: Record<string, unknown>) => ['forms', 'list', params] as const,
+    detail: (id: string) => ['forms', 'detail', id] as const,
+    responses: (id: string, params?: Record<string, unknown>) => ['forms', 'responses', id, params] as const,
+    analytics: (id: string) => ['forms', 'analytics', id] as const,
+    templates: ['forms', 'templates'] as const,
+  },
   idp: {
     all: ['idp'] as const,
     list: (params?: Record<string, string | number>) => ['idp', 'list', params] as const,
@@ -136,6 +144,7 @@ export const queryKeys = {
     categories: ['documents', 'categories'] as const,
     detail: (id: string) => ['documents', 'detail', id] as const,
     activities: (id: string) => ['documents', 'activities', id] as const,
+    variables: (id: string) => ['documents', 'variables', id] as const,
   },
   announcements: {
     all: ['announcements'] as const,

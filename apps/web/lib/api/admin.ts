@@ -1,4 +1,4 @@
-import { api } from '@/lib/api';
+﻿import { api } from '@/lib/api';
 import type { Role, Tenant, Permission, User, AuditLog, WorkflowDefinition, FeatureFlag, Integration } from '@/lib/types';
 import type { CreateRoleInput, CreateTenantInput, CreateWorkflowInput, AssignPermissionInput, CreateUserInput } from '@/lib/schemas/admin';
 
@@ -37,12 +37,55 @@ export async function removeRoleFromUser(userId: string, roleId: string): Promis
   await api.delete(`/admin/users/${userId}/roles/${roleId}`);
 }
 
-export async function fetchTenants(): Promise<Tenant[]> {
-  return api.get<Tenant[]>('/admin/tenants');
+export async function fetchTenants(params?: {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: string;
+}): Promise<Tenant[]> {
+  const res = await api.get<any>('/admin/tenants', { params });
+  return Array.isArray(res) ? res : (res?.data ?? []);
 }
 
-export async function createTenant(data: CreateTenantInput): Promise<Tenant> {
-  return api.post<Tenant>('/admin/tenants', data);
+export async function fetchTenantsPage(params?: {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: string;
+}): Promise<{ data: Tenant[]; total: number; page: number; pageSize: number }> {
+  const res = await api.get<any>('/admin/tenants', { params });
+  if (Array.isArray(res)) {
+    return { data: res, total: res.length, page: 1, pageSize: res.length };
+  }
+  const meta = res?.meta ?? {};
+  return {
+    data: res?.data ?? [],
+    total: meta.total ?? 0,
+    page: meta.page ?? 1,
+    pageSize: meta.limit ?? params?.limit ?? 25,
+  };
+}
+
+export async function suspendTenant(id: string, reason: string): Promise<Tenant> {
+  return api.post<Tenant>(`/admin/tenants/${id}/suspend`, { reason });
+}
+
+export async function reactivateTenant(id: string): Promise<Tenant> {
+  return api.post<Tenant>(`/admin/tenants/${id}/reactivate`);
+}
+
+export async function deleteTenant(id: string): Promise<void> {
+  await api.delete(`/admin/tenants/${id}`);
+}
+
+export async function restoreTenant(id: string): Promise<Tenant> {
+  return api.post<Tenant>(`/admin/tenants/${id}/restore`);
+}
+
+export async function createTenant(
+  data: CreateTenantInput,
+): Promise<Tenant & { temporaryPassword?: string; adminEmail?: string }> {
+  return api.post('/admin/tenants', data);
 }
 
 export async function updateTenant(id: string, data: Partial<CreateTenantInput>): Promise<Tenant> {
@@ -118,3 +161,4 @@ export async function fetchIntegrations(): Promise<Integration[]> {
 export async function bulkImportEmployees(data: { rows: Record<string, string>[] }): Promise<any> {
   return api.post('/admin/import/employees', data);
 }
+

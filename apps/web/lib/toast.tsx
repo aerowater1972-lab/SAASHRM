@@ -19,7 +19,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function showToast(message: string, type: 'success' | 'error' | 'info' = 'info') {
+function showToast(messageOrType: string, typeOrMessage?: string) {
+  const kinds = ['success', 'error', 'info'];
+  const legacyOrder = kinds.includes(messageOrType);
+  const message = legacyOrder ? (typeOrMessage ?? '') : messageOrType;
+  const type = legacyOrder ? messageOrType : (typeOrMessage ?? 'info');
   if (type === 'success') sonnerToast.success(message);
   else if (type === 'error') sonnerToast.error(message);
   else sonnerToast.info(message);

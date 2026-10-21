@@ -1,4 +1,4 @@
-import { Global, Module } from '@nestjs/common';
+﻿import { Global, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from '@common/prisma/prisma.module';
 import { CsrfGuard } from '@common/guards/csrf.guard';
@@ -26,10 +26,14 @@ import { IntegrationService } from './services/integration.service';
 import { UserManagementService } from './services/user-management.service';
 import { BulkImportService } from './services/bulk-import.service';
 import { SsoService } from './services/sso.service';
+import { PlatformAuditService } from './services/platform-audit.service';
+import { PlatformService } from './services/platform.service';
+import { PlatformSupportService } from './services/platform-support.service';
+import { IntegrationsModule } from '@modules/integrations/integrations.module';
 
 @Global()
 @Module({
-  imports: [ConfigModule],
+  imports: [ConfigModule, IntegrationsModule],
   controllers: [
     TenantController,
     RoleController,
@@ -58,6 +62,9 @@ import { SsoService } from './services/sso.service';
     UserManagementService,
     BulkImportService,
     SsoService,
+    PlatformAuditService,
+    PlatformService,
+    PlatformSupportService,
     CsrfGuard,
   ],
   exports: [
@@ -70,6 +77,11 @@ import { SsoService } from './services/sso.service';
     FeatureFlagService,
     IntegrationService,
     SsoService,
+    PlatformAuditService,
+    PlatformService,
+    PlatformSupportService,
   ],
 })
 export class AdminModule {}
+
+

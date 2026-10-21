@@ -11,6 +11,7 @@ export interface NotificationPayload {
   templateKey: string;
   title: string;
   body: string;
+  link?: string;
   payload?: Record<string, any>;
 }
 
@@ -24,13 +25,17 @@ export class NotificationService {
   ) {}
 
   async send(data: NotificationPayload): Promise<void> {
-    const { tenantId, userId, employeeId, channel, templateKey, title, body, payload } = data;
+    const { tenantId, userId, employeeId, channel, templateKey, title, body, link, payload } = data;
 
     // Only create the in-app Notification row when a real User id is known.
     // Some events (e.g. expense.claim.approved, attendance.period.closed) carry
     // an employeeId but no userId; resolving to a User is required because
     // Notification.userId is a FK to User (not Employee). When unresolvable we
     // still surface the message as an ESS notification scoped to the employee.
+    const notificationPayload = payload ?? {};
+    if (link) {
+      notificationPayload.link = link;
+    }
     if (userId) {
       await this.prisma.notification.create({
         data: {
@@ -40,7 +45,7 @@ export class NotificationService {
           templateKey,
           title,
           body,
-          payload: payload ?? {},
+          payload: notificationPayload,
         },
       });
     }

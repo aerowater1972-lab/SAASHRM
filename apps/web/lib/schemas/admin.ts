@@ -10,6 +10,19 @@ export const createTenantSchema = z.object({
   name: z.string().min(1, 'Nama tenant wajib diisi'),
   domain: z.string().optional(),
   package: z.enum(['STANDARD', 'PROFESSIONAL', 'ENTERPRISE']).optional(),
+  entityName: z.string().optional(),
+  city: z.string().optional(),
+  province: z.string().optional(),
+  planId: z.string().optional(),
+  billingCycle: z.enum(['MONTHLY', 'ANNUAL']).optional(),
+  trialDays: z.number().int().min(0).optional(),
+  admin: z
+    .object({
+      email: z.string().email('Format email admin tidak valid'),
+      fullName: z.string().min(2, 'Nama admin minimal 2 karakter'),
+      phone: z.string().optional(),
+    })
+    .optional(),
 });
 export type CreateTenantInput = z.infer<typeof createTenantSchema>;
 

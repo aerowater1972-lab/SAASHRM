@@ -8,15 +8,29 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState, EmptyState } from '@/components/ui/data-states';
-import { User, Clock, FileText } from 'lucide-react';
+import { User, Clock, FileText, Briefcase, CheckCircle, XCircle } from 'lucide-react';
 
 const STAGES = [
   { key: 'NEW', label: 'Applied' },
   { key: 'SCREENING', label: 'Screening' },
   { key: 'INTERVIEW', label: 'Interview' },
-  { key: 'OFFER', label: 'Offering' },
+  { key: 'OFFER', label: 'Offer' },
   { key: 'ACCEPTED', label: 'Hired' },
+  { key: 'REJECTED', label: 'Rejected' },
 ];
+
+const statusVariant: Record<string, 'success' | 'warning' | 'destructive' | 'secondary' | 'info'> = {
+  NEW: 'info',
+  SCREENING: 'warning',
+  INTERVIEW: 'warning',
+  OFFER: 'success',
+  ACCEPTED: 'success',
+  REJECTED: 'destructive',
+};
+
+const canOffer = (app: any) => app.status === 'INTERVIEW';
+const canAccept = (app: any) => app.status === 'OFFER';
+const canReject = (app: any) => app.status === 'NEW' || app.status === 'SCREENING' || app.status === 'INTERVIEW';
 
 export default function RecruitmentKanbanPage() {
   const { data: pipeline, isLoading, error, refetch } = usePipeline();
@@ -55,6 +69,12 @@ export default function RecruitmentKanbanPage() {
   if (totalCards === 0) {
     return <EmptyState title="Pipeline kosong" description="Belum ada kandidat di pipeline rekrutmen." />;
   }
+
+  const handleAction = async (appId: string, newStatus: string) => {
+    if (!dragId) return;
+    await updateStage.mutateAsync({ id: dragId, status: newStatus });
+    setDragId(null);
+  };
 
   const handleDrop = async (stageKey: string) => {
     if (!dragId) return;
@@ -115,9 +135,24 @@ export default function RecruitmentKanbanPage() {
                     )}
                   </div>
 
-                  <div className="mt-2 flex gap-2">
-                    <Link href={`/applications/${app.id}`} className="flex-1">
-                      <Button variant="outline" size="sm" className="w-full text-xs">Detail</Button>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {canOffer(app) && (
+                      <Button variant="default" size="sm" className="text-[10px]" onClick={() => handleAction(app.id, 'OFFER')}>
+                        <Briefcase className="mr-1 h-3 w-3" /> Offer
+                      </Button>
+                    )}
+                    {canAccept(app) && (
+                      <Button variant="success" size="sm" className="text-[10px]" onClick={() => handleAction(app.id, 'ACCEPTED')}>
+                        <CheckCircle className="mr-1 h-3 w-3" /> Take
+                      </Button>
+                    )}
+                    {canReject(app) && (
+                      <Button variant="destructive" size="sm" className="text-[10px]" onClick={() => handleAction(app.id, 'REJECTED')}>
+                        <XCircle className="mr-1 h-3 w-3" /> Reject
+                      </Button>
+                    )}
+                    <Link href={`/applications/${app.id}`}>
+                      <Button variant="outline" size="sm" className="text-[10px]">Detail</Button>
                     </Link>
                   </div>
                 </Card>

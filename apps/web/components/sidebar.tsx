@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -48,6 +48,8 @@ import {
   FolderKanban,
   CalendarRange,
   Trash2,
+  ScanFace,
+  Package,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -75,6 +77,20 @@ const navItems: NavGroup[] = [
     ],
   },
   {
+    group: 'Platform Console',
+    items: [
+      { href: '/admin/tenants', label: 'Tenants', icon: Building2, permission: 'platform:tenant:read' },
+      { href: '/admin/platform/health', label: 'Platform Health', icon: Activity, permission: 'platform:health:read' },
+      { href: '/admin/platform/incidents', label: 'Incidents', icon: AlertTriangle, permission: 'platform:incident:read' },
+      { href: '/admin/platform/support', label: 'Support Tickets', icon: LifeBuoy, permission: 'platform:support:read' },
+      { href: '/admin/platform/plans', label: 'Paket', icon: Package, permission: 'platform:plan:read' },
+      { href: '/admin/platform/subscriptions', label: 'Langganan', icon: Repeat, permission: 'platform:subscription:read' },
+      { href: '/admin/platform/invoices', label: 'Invoice', icon: Receipt, permission: 'platform:invoice:read' },
+      { href: '/admin/platform/usage', label: 'Usage', icon: BarChart3, permission: 'platform:usage:read' },
+      { href: '/admin/platform/access-logs', label: 'Access Logs', icon: FileText, permission: 'platform:access-log:read' },
+    ],
+  },
+  {
     group: 'Employee & Org',
     items: [
       { href: '/employees', label: 'Employees', icon: Users },
@@ -89,6 +105,7 @@ const navItems: NavGroup[] = [
       { href: '/attendance/overtime', label: 'Lembur', icon: Clock },
       { href: '/attendance/shifts', label: 'Shift', icon: CalendarCheck },
       { href: '/attendance/flagged', label: 'Presensi Mencurigakan', icon: ShieldAlert },
+      { href: '/attendance/liveness', label: 'Verifikasi Liveness', icon: ScanFace },
       { href: '/attendance/timesheet', label: 'Timesheet', icon: CalendarCheck, permission: 'tasks:view' },
       { href: '/leaves', label: 'Cuti', icon: CalendarCheck },
       { href: '/helpdesk', label: 'Helpdesk', icon: LifeBuoy, permission: 'helpdesk:view' },
@@ -146,7 +163,7 @@ const navItems: NavGroup[] = [
       { href: '/cycles', label: 'Cycles', icon: Repeat },
       { href: '/learning/trainings', label: 'Learning', icon: BookOpen },
       { href: '/lms', label: 'LMS Courses', icon: BookOpen },
-      { href: '/feedback360', label: '360° Feedback', icon: MessageSquare },
+      { href: '/feedback360', label: '360Â° Feedback', icon: MessageSquare },
       { href: '/idp', label: 'Individual Development Plan', icon: Target },
       { href: '/idp/rekomendasi', label: 'Rekomendasi Training', icon: BookOpen },
       { href: '/nine-box', label: '9-Box Matrix', icon: Activity },
@@ -158,6 +175,7 @@ const navItems: NavGroup[] = [
       { href: '/manpower-planning', label: 'Manpower Planning', icon: ClipboardList },
       { href: '/engagement-survey', label: 'Engagement Survey', icon: MessageSquare },
       { href: '/engagement-survey/action-plan', label: 'Action Plan Survei', icon: ListTodo },
+      { href: '/forms', label: 'Form & Survei', icon: Inbox, permission: 'forms:read' },
     ],
   },
   {
@@ -190,6 +208,7 @@ const navItems: NavGroup[] = [
       { href: '/ess', label: 'ESS Dashboard', icon: LayoutDashboard },
       { href: '/ess/notifications', label: 'Notifikasi', icon: Bell },
       { href: '/ess/surveys', label: 'Survei', icon: ClipboardList },
+      { href: '/forms', label: 'Form', icon: Inbox, permission: 'forms:read' },
     ],
   },
   {
@@ -223,16 +242,10 @@ const navItems: NavGroup[] = [
         permission: 'admin:branding:read',
       },
       {
-        href: '/admin/platform/health',
-        label: 'System Health',
-        icon: Activity,
-        permission: 'admin:branding:read',
-      },
-      {
         href: '/admin/audit-logs',
         label: 'Audit Logs',
         icon: FileText,
-        permission: 'admin:branding:read',
+        permission: 'admin:audit:read',
       },
       {
         href: '/admin/import',
@@ -410,3 +423,4 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: Side
     </>
   );
 }
+

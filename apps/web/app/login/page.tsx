@@ -33,9 +33,11 @@ export default function LoginPage() {
   const [loadingTenants, setLoadingTenants] = useState(true);
 
   useEffect(() => {
-    fetch(`${API_BASE}/admin/tenants`, { headers: { 'x-tenant-id': 'default' } })
-      .then((r) => r.ok ? r.json() : [])
-      .then((data) => { setTenants(Array.isArray(data) ? data : []); })
+    fetch(`${API_BASE}/admin/tenants/public/list`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        setTenants(Array.isArray(data) ? data : []);
+      })
       .catch(() => {})
       .finally(() => setLoadingTenants(false));
   }, []);

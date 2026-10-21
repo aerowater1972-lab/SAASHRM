@@ -61,8 +61,11 @@ export class AuthService {
     const tenantExists = await this.prisma.tenant.findUnique({
       where: { id: normalizedTenant },
     });
-    if (!tenantExists) {
+    if (!tenantExists || tenantExists.deletedAt) {
       throw new ForbiddenException('Invalid tenant identifier');
+    }
+    if (tenantExists.status === 'SUSPENDED' || tenantExists.status === 'EXPIRED') {
+      throw new ForbiddenException('Tenant sedang tidak aktif');
     }
     const existing = await this.prisma.user.findUnique({
       where: { tenantId_email: { tenantId: normalizedTenant, email: dto.email } },
@@ -113,6 +116,7 @@ export class AuthService {
   async login(tenantId: string, email: string, password: string) {
     const user = await this.prisma.user.findFirst({
       where: { tenantId, email, deletedAt: null },
+      include: { tenant: { select: { status: true, deletedAt: true } } },
     });
 
     if (!user || !user.passwordHash) {
@@ -123,6 +127,8 @@ export class AuthService {
     if (!isPasswordValid) {
       throw new UnauthorizedException('Invalid email or password');
     }
+
+    this.assertAccountActive(user);
 
     await this.prisma.user.update({
       where: { id: user.id },
@@ -143,10 +149,14 @@ export class AuthService {
    * (slim JWT + rotation-ready refresh token) as password logins.
    */
   async issueSessionForUser(userId: string) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { tenant: { select: { status: true, deletedAt: true } } },
+    });
     if (!user || user.deletedAt) {
       throw new UnauthorizedException('User not found');
     }
+    this.assertAccountActive(user);
     await this.prisma.user.update({
       where: { id: user.id },
       data: { lastLoginAt: new Date() },
@@ -168,10 +178,14 @@ export class AuthService {
       const secret = this.requireJwtSecret('JWT_REFRESH_SECRET', true);
       const decoded = jwt.verify(refreshToken, secret, { algorithms: ['HS256'] }) as any;
 
-      const user = await this.prisma.user.findUnique({ where: { id: decoded.sub } });
+      const user = await this.prisma.user.findUnique({
+        where: { id: decoded.sub },
+        include: { tenant: { select: { status: true, deletedAt: true } } },
+      });
       if (!user) {
         throw new UnauthorizedException('User not found');
       }
+      this.assertAccountActive(user);
 
       // Blacklist the old refresh token (rotation)
       const decodedToken = jwt.decode(refreshToken) as any;
@@ -288,6 +302,25 @@ export class AuthService {
       ),
     );
     return [...perms];
+  }
+
+  private assertAccountActive(user: {
+    status: string;
+    tenant?: { status: string; deletedAt: Date | null } | null;
+  }): void {
+    if (user.status !== 'ACTIVE') {
+      throw new ForbiddenException('Akun tidak aktif. Hubungi administrator.');
+    }
+    if (
+      !user.tenant ||
+      user.tenant.deletedAt ||
+      user.tenant.status === 'SUSPENDED' ||
+      user.tenant.status === 'EXPIRED'
+    ) {
+      throw new ForbiddenException(
+        'Langganan atau akses tenant tidak aktif. Hubungi administrator platform.',
+      );
+    }
   }
 
   private sanitizeUser(user: any) {

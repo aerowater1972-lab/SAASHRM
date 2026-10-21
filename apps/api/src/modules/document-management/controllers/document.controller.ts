@@ -17,6 +17,10 @@ import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Permissions } from '@common/decorators/permissions.decorator';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { PermissionGuard } from '@common/guards/permission.guard';
+import {
+  DocumentVariableType,
+  DocumentGenerationStatus,
+} from '@prisma/client';
 import { DocumentService } from '../services/document.service';
 import {
   CreateDocumentCategoryDto,
@@ -29,6 +33,13 @@ import {
   UpdateDocumentPermissionDto,
   SignDocumentDto,
   LogDocumentActivityDto,
+  CreateTemplateVariableDto,
+  UpdateTemplateVariableDto,
+  GenerateFromTemplateDto,
+  BulkGenerateFromTemplateDto,
+  PreviewTemplateDto,
+  TemplateVariableDto,
+  DocumentGenerationDto,
 } from '../dto/document.dto';
 
 @ApiTags('Document Management')
@@ -185,5 +196,88 @@ export class DocumentController {
   @Permissions('documents:manage')
   logActivity(@TenantId() tenantId: string, @Param('id') id: string, @CurrentUser() user: any, @Body() dto: LogDocumentActivityDto) {
     return this.documentService.logActivity(tenantId, id, user.sub, dto);
+  }
+
+  // ---------- Template Variables ----------
+
+  @Get(':id/variables')
+  @ApiOperation({ summary: 'List template variables for a template document' })
+  @Permissions('documents:view')
+  listTemplateVariables(@TenantId() tenantId: string, @Param('id') id: string) {
+    return this.documentService.getTemplateVariables(tenantId, id);
+  }
+
+  @Post(':id/variables')
+  @ApiOperation({ summary: 'Add a template variable to a template document' })
+  @Permissions('documents:manage')
+  addTemplateVariable(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @CurrentUser() user: any,
+    @Body() dto: CreateTemplateVariableDto,
+  ) {
+    return this.documentService.createTemplateVariable(tenantId, id, user.sub, dto);
+  }
+
+  @Put(':id/variables/:variableId')
+  @ApiOperation({ summary: 'Update a template variable' })
+  @Permissions('documents:manage')
+  updateTemplateVariable(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Param('variableId') variableId: string,
+    @Body() dto: UpdateTemplateVariableDto,
+  ) {
+    return this.documentService.updateTemplateVariable(tenantId, id, variableId, dto);
+  }
+
+  @Delete(':id/variables/:variableId')
+  @ApiOperation({ summary: 'Delete a template variable' })
+  @Permissions('documents:manage')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  deleteTemplateVariable(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Param('variableId') variableId: string,
+  ) {
+    return this.documentService.deleteTemplateVariable(tenantId, id, variableId);
+  }
+
+  // ---------- Template Generation ----------
+
+  @Post(':id/preview')
+  @ApiOperation({ summary: 'Preview template content with variable values' })
+  @Permissions('documents:view')
+  previewTemplate(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @CurrentUser() user: any,
+    @Body() dto: PreviewTemplateDto,
+  ) {
+    return this.documentService.previewTemplate(tenantId, id, user.sub, dto);
+  }
+
+  @Post(':id/generate')
+  @ApiOperation({ summary: 'Generate a document from template for an employee' })
+  @Permissions('documents:manage')
+  generateFromTemplate(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @CurrentUser() user: any,
+    @Body() dto: GenerateFromTemplateDto,
+  ) {
+    return this.documentService.generateFromTemplate(tenantId, id, user.sub, dto);
+  }
+
+  @Post(':id/generate/bulk')
+  @ApiOperation({ summary: 'Bulk generate documents from template for multiple employees' })
+  @Permissions('documents:manage')
+  bulkGenerateFromTemplate(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @CurrentUser() user: any,
+    @Body() dto: BulkGenerateFromTemplateDto,
+  ) {
+    return this.documentService.bulkGenerateFromTemplate(tenantId, id, user.sub, dto);
   }
 }

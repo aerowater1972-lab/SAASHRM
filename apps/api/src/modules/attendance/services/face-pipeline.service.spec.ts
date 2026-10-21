@@ -19,6 +19,9 @@ describe('FacePipelineService - server-side liveness (P0 batch 2)', () => {
     };
     const store: any = { sessions: new Map<string, any>() };
     const prisma: any = {
+      employee: {
+        findMany: jest.fn(() => Promise.resolve([])),
+      },
       faceLivenessSession: {
         create: jest.fn(({ data }: any) => {
           const id = `s-${store.sessions.size + 1}`;

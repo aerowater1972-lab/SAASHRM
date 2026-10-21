@@ -4,6 +4,20 @@ const bcrypt = require('bcryptjs');
 const fs = require('fs');
 const path = require('path');
 
+// Prisma Client (plain node script) tidak memuat .env otomatis.
+// Muat manual bila DATABASE_URL belum ada di environment.
+if (!process.env.DATABASE_URL) {
+  const envPath = path.join(__dirname, '..', '.env');
+  if (fs.existsSync(envPath)) {
+    for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+      if (!m) continue;
+      const value = m[2].trim().replace(/^["']|["']$/g, '');
+      if (process.env[m[1]] === undefined) process.env[m[1]] = value;
+    }
+  }
+}
+
 async function main() {
   console.log('Seeding Flexy HRMS...\n');
 
@@ -70,6 +84,10 @@ async function main() {
     { id: 'role-hr-staff',    name: 'HR Staff',    description: 'HR operational tasks', isSystem: false },
     { id: 'role-employee',    name: 'Employee',    description: 'Self-service access only', isSystem: false },
     { id: 'role-finance',     name: 'Finance',     description: 'Payroll & expense access', isSystem: false },
+    { id: 'role-platform-owner', name: 'Platform Owner', description: 'Super admin platform: billing, paket, langganan, invoice', isSystem: true },
+    { id: 'role-platform-billing', name: 'Platform Billing Admin', description: 'Kelola paket, langganan, invoice & penagihan platform', isSystem: true },
+    { id: 'role-platform-support', name: 'Platform Support Admin', description: 'Kelola tiket dukungan & incident platform', isSystem: true },
+    { id: 'role-platform-ops', name: 'Platform Ops Admin', description: 'Pemantauan health, incident & audit log platform', isSystem: true },
   ];
 
   for (const r of roles) {
@@ -81,6 +99,21 @@ async function main() {
   }
 
   const allPerms = await prisma.permission.findMany();
+  const tenantRoleIds = ['role-superadmin', 'role-hr-manager', 'role-hr-staff', 'role-finance'];
+  const controlPlaneModules = ['admin:tenant', 'admin:entity'];
+
+  // Platform role scopes (least privilege per fungsi operasional).
+  const platformRolePermissions = {
+    'role-platform-owner': () => true, // semua platform:*
+    'role-platform-billing': (m, a) =>
+      ['platform:billing', 'platform:invoice', 'platform:subscription', 'platform:plan'].includes(m) ||
+      (m === 'platform:usage' && a === 'read'),
+    'role-platform-support': (m, a) =>
+      m === 'platform:support' || m === 'platform:incident',
+    'role-platform-ops': (m, a) =>
+      m === 'platform:health' || m === 'platform:incident' || m === 'platform:access-log',
+  };
+
   for (const role of roles) {
     for (const p of allPerms) {
       // Employee: module inti ESS + klaim reimbursement (create/read/update) +
@@ -90,7 +123,25 @@ async function main() {
         ['ess', 'employee'].includes(p.module) ||
         (p.module === 'expense-claims' && ['create', 'read', 'update'].includes(p.action)) ||
         (p.module === 'assets:request' && ['create', 'read'].includes(p.action));
-      const skip = role.id === 'role-employee' && !employeeAllowed;
+      const isPlatform = p.module.startsWith('platform');
+      const isControlPlane = controlPlaneModules.includes(p.module);
+      const module = p.module;
+      const action = p.action;
+
+      // Platform Owner: hanya permission platform:* (billing & super admin platform).
+      const platformOwnerAllowed = isPlatform;
+      // Platform scoped roles: hanya permission dalam cakupan tanggung jawabnya.
+      const platformScopedAllowed = platformRolePermissions[role.id]
+        ? platformRolePermissions[role.id](module, action)
+        : false;
+      // Tenant-scoped roles must never receive platform or cross-tenant control-plane access.
+      const tenantRoleBlocked = tenantRoleIds.includes(role.id) && (isPlatform || isControlPlane);
+      const skip =
+        (role.id === 'role-employee' && !employeeAllowed) ||
+        (role.id === 'role-platform-owner' && !platformOwnerAllowed) ||
+        (role.id.startsWith('role-platform-') && role.id !== 'role-platform-owner' && !isPlatform) ||
+        (role.id.startsWith('role-platform-') && role.id !== 'role-platform-owner' && !platformScopedAllowed) ||
+        tenantRoleBlocked;
       if (skip) continue;
       await prisma.rolePermission.upsert({
         where: { roleId_permissionId: { roleId: role.id, permissionId: p.id } },
@@ -100,11 +151,131 @@ async function main() {
     }
   }
 
+  // Remove legacy control-plane grants from tenant roles and any non-platform
+  // grants from the platform owner. This keeps seeded roles idempotent.
+  await prisma.rolePermission.deleteMany({
+    where: {
+      roleId: { in: tenantRoleIds },
+      permission: {
+        OR: [
+          { module: { startsWith: 'platform' } },
+          { module: { in: controlPlaneModules } },
+        ],
+      },
+    },
+  });
+  await prisma.rolePermission.deleteMany({
+    where: {
+      roleId: 'role-platform-owner',
+      permission: { module: { not: { startsWith: 'platform' } } },
+    },
+  });
+
+  // Hapus izin di luar cakupan untuk role platform terpisah (idempotent).
+  await prisma.rolePermission.deleteMany({
+    where: {
+      roleId: 'role-platform-billing',
+      permission: {
+        NOT: {
+          module: {
+            in: ['platform:billing', 'platform:invoice', 'platform:subscription', 'platform:plan'],
+          },
+        },
+      },
+    },
+  });
+  await prisma.rolePermission.deleteMany({
+    where: {
+      roleId: 'role-platform-billing',
+      permission: { module: 'platform:usage', action: { not: 'read' } },
+    },
+  });
+  await prisma.rolePermission.deleteMany({
+    where: {
+      roleId: 'role-platform-support',
+      permission: {
+        NOT: { module: { in: ['platform:support', 'platform:incident'] } },
+      },
+    },
+  });
+  await prisma.rolePermission.deleteMany({
+    where: {
+      roleId: 'role-platform-ops',
+      permission: {
+        NOT: { module: { in: ['platform:health', 'platform:incident', 'platform:access-log'] } },
+      },
+    },
+  });
+
+  // ── 2.b. DEFAULT SUBSCRIPTION PLANS ──
+  // Paket default supaya platform owner bisa langsung menaikkan tenant
+  // tanpa harus membuat paket dari nol.
+  console.log('2b/9 Subscription Plans...');
+  const defaultPlans = [
+    {
+      code: 'STANDARD', name: 'Standard',
+      priceMonthly: 750000, priceAnnual: 7500000,
+      maxEmployees: 50, maxStorageMb: 5120,
+      features: { payroll: true, attendance: true, recruitment: false, analytics: false, apiAccess: false },
+    },
+    {
+      code: 'PROFESSIONAL', name: 'Professional',
+      priceMonthly: 1500000, priceAnnual: 15000000,
+      maxEmployees: 200, maxStorageMb: 25600,
+      features: { payroll: true, attendance: true, recruitment: true, analytics: true, apiAccess: false },
+    },
+    {
+      code: 'ENTERPRISE', name: 'Enterprise',
+      priceMonthly: 3500000, priceAnnual: 35000000,
+      maxEmployees: 0, maxStorageMb: 0,
+      features: { payroll: true, attendance: true, recruitment: true, analytics: true, apiAccess: true },
+    },
+  ];
+  for (const plan of defaultPlans) {
+    await prisma.subscriptionPlan.upsert({
+      where: { code: plan.code },
+      update: {
+        name: plan.name,
+        priceMonthly: plan.priceMonthly,
+        priceAnnual: plan.priceAnnual,
+        maxEmployees: plan.maxEmployees,
+        maxStorageMb: plan.maxStorageMb,
+        features: plan.features,
+      },
+      create: plan,
+    });
+  }
+
+  // Default tenant: aktifkan langganan ENTERPRISE agar fitur enforcement bisa diuji.
+  const enterprisePlan = await prisma.subscriptionPlan.findUnique({
+    where: { code: 'ENTERPRISE' },
+  });
+  if (enterprisePlan) {
+    await prisma.tenantSubscription.upsert({
+      where: { id: 'sub-default' },
+      update: {
+        planId: enterprisePlan.id,
+        status: 'ACTIVE',
+        currentPeriodStart: new Date(),
+        currentPeriodEnd: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+      },
+      create: {
+        id: 'sub-default',
+        tenantId: 'default',
+        planId: enterprisePlan.id,
+        status: 'ACTIVE',
+        billingCycle: 'MONTHLY',
+        currentPeriodStart: new Date(),
+        currentPeriodEnd: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+      },
+    });
+  }
+
   // ── 3. ADMIN USER ──
   console.log('3/9  Admin User...');
   await prisma.user.upsert({
     where: { id: 'user-1' },
-    update: { passwordHash: adminPassword },
+    update: { passwordHash: adminPassword, isPlatformAdmin: true },
     create: {
       id: 'user-1',
       tenantId,
@@ -112,12 +283,18 @@ async function main() {
       passwordHash: adminPassword,
       fullName: 'Administrator',
       status: 'ACTIVE',
+      isPlatformAdmin: true,
     },
   });
   await prisma.userRole.upsert({
     where: { userId_roleId: { userId: 'user-1', roleId: 'role-superadmin' } },
     update: {},
     create: { userId: 'user-1', roleId: 'role-superadmin' },
+  });
+  await prisma.userRole.upsert({
+    where: { userId_roleId: { userId: 'user-1', roleId: 'role-platform-owner' } },
+    update: {},
+    create: { userId: 'user-1', roleId: 'role-platform-owner' },
   });
 
   // ── 4. ORGANIZATION / DEPARTMENTS / GRADES / POSITIONS ──

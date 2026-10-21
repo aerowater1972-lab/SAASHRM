@@ -5,6 +5,7 @@
     "removeComments": true,
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
+    "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
     "target": "ES2022",
     "sourceMap": true,
@@ -21,10 +22,14 @@
     "paths": {
       "@common/*": ["src/common/*"],
       "@modules/*": ["src/modules/*"],
-      "@shared/*": ["src/modules/shared/*"]
-    },
-    "resolveJsonModule": true,
-    "esModuleInterop": true
+      "@shared/*": ["src/modules/shared/*"],
+      "@onboarding-tasks": ["src/modules/onboarding-tasks"],
+      "@onboarding-tasks/*": ["src/modules/onboarding-tasks/*"],
+      "@offboarding-milestones": ["src/modules/offboarding-milestones"],
+      "@offboarding-milestones/*": ["src/modules/offboarding-milestones/*"],
+      "@exit-interview": ["src/modules/exit-interview"],
+      "@exit-interview/*": ["src/modules/exit-interview/*"]
+    }
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist"]

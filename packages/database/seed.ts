@@ -430,6 +430,13 @@ async function main() {
     'engagement_survey:update_progress',
     'ess:attendance:live-tracking',
     'ess:engagement_survey:respond',
+    'ess:forms:respond',
+    'forms:create',
+    'forms:read',
+    'forms:update',
+    'forms:delete',
+    'forms:distribute',
+    'forms:export',
     'feedback360:manage',
     'feedback360:review',
     'feedback360:submit',
@@ -467,6 +474,38 @@ async function main() {
     'compensation:manage',
     'compensation:view',
     'compensation:approve',
+    // Platform billing / super admin (Fase 1)
+    'platform:plan:read',
+    'platform:plan:create',
+    'platform:plan:update',
+    'platform:subscription:read',
+    'platform:subscription:create',
+    'platform:subscription:update',
+    'platform:invoice:read',
+    'platform:invoice:create',
+    'platform:invoice:update',
+    'platform:usage:read',
+    'platform:usage:update',
+    'platform:billing:read',
+    'platform:billing:update',
+    // Platform control plane: tenant/entity, health, incidents, audit, support
+    'platform:tenant:create',
+    'platform:tenant:read',
+    'platform:tenant:update',
+    'platform:tenant:delete',
+    'platform:entity:create',
+    'platform:entity:read',
+    'platform:entity:update',
+    'platform:entity:delete',
+    'platform:health:read',
+    'platform:health:update',
+    'platform:incident:create',
+    'platform:incident:read',
+    'platform:incident:update',
+    'platform:access-log:read',
+    'platform:support:create',
+    'platform:support:read',
+    'platform:support:update',
   ];
 
   for (const perm of permissionStrings) {
@@ -487,6 +526,12 @@ async function main() {
     { id: 'role-hr', name: 'HR Admin', description: 'HR module management', isSystem: true },
     { id: 'role-manager', name: 'Manager', description: 'Team management', isSystem: true },
     { id: 'role-employee', name: 'Employee', description: 'Self service only', isSystem: false },
+    {
+      id: 'role-platform-owner',
+      name: 'Platform Owner',
+      description: 'Super admin platform: billing, paket, langganan, invoice',
+      isSystem: true,
+    },
   ];
 
   for (const role of roles) {
@@ -498,16 +543,18 @@ async function main() {
   }
   console.log(`${roles.length} roles created`);
 
-  // 9. Assign all permissions to System Admin
+  // 9. Assign tenant permissions to System Admin. Platform permissions are
+  // intentionally excluded: they belong to role-platform-owner + isPlatformAdmin.
   const allPermissions = await prisma.permission.findMany();
-  for (const perm of allPermissions) {
+  const tenantPermissions = allPermissions.filter((perm) => !perm.module.startsWith('platform:'));
+  for (const perm of tenantPermissions) {
     await prisma.rolePermission.upsert({
       where: { roleId_permissionId: { roleId: 'role-sysadmin', permissionId: perm.id } },
       update: {},
       create: { roleId: 'role-sysadmin', permissionId: perm.id, scope: 'ALL' },
     });
   }
-  console.log(`${allPermissions.length} permissions assigned to System Admin`);
+  console.log(`${tenantPermissions.length} tenant permissions assigned to System Admin`);
 
   // 9b. Assign Performance Management permissions to HR / Manager / Employee per PRD matrix
   const rolePermissions: Record<string, string[]> = {
@@ -531,9 +578,6 @@ async function main() {
       'admin:role:delete',
       'admin:role:read',
       'admin:role:update',
-      'admin:tenant:create',
-      'admin:tenant:read',
-      'admin:tenant:update',
       'admin:user:create',
       'admin:user:delete',
       'admin:user:read',
@@ -761,6 +805,7 @@ async function main() {
       'employee:organization:read',
       'expense-claims:approve',
       'expense-claims:read',
+      'forms:read',
       'holidays:read',
       'learning:read',
       'leave-balances:read',
@@ -805,6 +850,12 @@ async function main() {
       'engagement_survey:read',
       'engagement_survey:manage_actions',
       'engagement_survey:update_progress',
+      'forms:create',
+      'forms:read',
+      'forms:update',
+      'forms:delete',
+      'forms:distribute',
+      'forms:export',
     ],
     'role-employee': [
       'analytics:read',
@@ -839,6 +890,8 @@ async function main() {
       'ess:profile:read',
       'ess:profile:update',
       'ess:engagement_survey:respond',
+      'ess:forms:respond',
+      'forms:read',
       'engagement_survey:read',
       'engagement_survey:update_progress',
       'expense-claims:create',
@@ -893,17 +946,110 @@ async function main() {
   }
   console.log('Performance permissions assigned to HR / Manager / Employee');
 
+  // 9b-2. Cleanup legacy control-plane grants from tenant roles. Older seeds
+  // gave admin:tenant:* to role-hr and platform:* to role-sysadmin.
+  const tenantControlPlaneRoles = ['role-sysadmin', 'role-hr', 'role-manager', 'role-employee'];
+  const tenantControlPlaneModules = [
+    'admin:tenant',
+    'admin:entity',
+    'platform:plan',
+    'platform:subscription',
+    'platform:invoice',
+    'platform:usage',
+    'platform:billing',
+    'platform:tenant',
+    'platform:entity',
+    'platform:health',
+    'platform:incident',
+    'platform:access-log',
+    'platform:support',
+  ];
+  await prisma.rolePermission.deleteMany({
+    where: {
+      roleId: { in: tenantControlPlaneRoles },
+      permission: { module: { in: tenantControlPlaneModules } },
+    },
+  });
+
+  // 9c. Assign every platform permission to Platform Owner
+  const platformOwnerPermissions = permissionStrings.filter((perm) =>
+    perm.startsWith('platform:'),
+  );
+  for (const perm of platformOwnerPermissions) {
+    const lastColon = perm.lastIndexOf(':');
+    const module = perm.slice(0, lastColon);
+    const action = perm.slice(lastColon + 1);
+    const permission = await prisma.permission.findUnique({
+      where: { module_action: { module, action } },
+    });
+    if (permission) {
+      await prisma.rolePermission.upsert({
+        where: { roleId_permissionId: { roleId: 'role-platform-owner', permissionId: permission.id } },
+        update: {},
+        create: { roleId: 'role-platform-owner', permissionId: permission.id, scope: 'ALL' },
+      });
+    }
+  }
+  console.log('Platform billing permissions assigned to Platform Owner');
+
+  // 9d. Seed default subscription plans
+  const defaultPlans = [
+    {
+      code: 'STANDARD',
+      name: 'Standard',
+      priceMonthly: 750000,
+      priceAnnual: 7500000,
+      maxEmployees: 50,
+      maxStorageMb: 5120,
+      features: { payroll: true, attendance: true, recruitment: false, analytics: false, apiAccess: false },
+    },
+    {
+      code: 'PROFESSIONAL',
+      name: 'Professional',
+      priceMonthly: 1500000,
+      priceAnnual: 15000000,
+      maxEmployees: 200,
+      maxStorageMb: 25600,
+      features: { payroll: true, attendance: true, recruitment: true, analytics: true, apiAccess: false },
+    },
+    {
+      code: 'ENTERPRISE',
+      name: 'Enterprise',
+      priceMonthly: 3500000,
+      priceAnnual: 35000000,
+      maxEmployees: 0,
+      maxStorageMb: 0,
+      features: { payroll: true, attendance: true, recruitment: true, analytics: true, apiAccess: true },
+    },
+  ];
+  for (const plan of defaultPlans) {
+    await prisma.subscriptionPlan.upsert({
+      where: { code: plan.code },
+      update: {
+        name: plan.name,
+        priceMonthly: plan.priceMonthly,
+        priceAnnual: plan.priceAnnual,
+        maxEmployees: plan.maxEmployees,
+        maxStorageMb: plan.maxStorageMb,
+        features: plan.features,
+      },
+      create: plan,
+    });
+  }
+  console.log(`${defaultPlans.length} default subscription plans seeded`);
+
   // 10. Create Admin User
   const adminPasswordHash = await bcrypt.hash('admin123', 12);
   const adminUser = await prisma.user.upsert({
     where: { id: 'user-admin' },
-    update: { passwordHash: adminPasswordHash },
+    update: { passwordHash: adminPasswordHash, isPlatformAdmin: true },
     create: {
       id: 'user-admin',
       tenantId: 'default',
       email: 'admin@flexy-hrms.com',
       fullName: 'System Administrator',
       status: 'ACTIVE',
+      isPlatformAdmin: true,
       passwordHash: adminPasswordHash,
     },
   });
@@ -912,6 +1058,11 @@ async function main() {
     where: { userId_roleId: { userId: 'user-admin', roleId: 'role-sysadmin' } },
     update: {},
     create: { userId: 'user-admin', roleId: 'role-sysadmin' },
+  });
+  await prisma.userRole.upsert({
+    where: { userId_roleId: { userId: 'user-admin', roleId: 'role-platform-owner' } },
+    update: {},
+    create: { userId: 'user-admin', roleId: 'role-platform-owner' },
   });
   console.log(`Admin user created: ${adminUser.email}`);
 

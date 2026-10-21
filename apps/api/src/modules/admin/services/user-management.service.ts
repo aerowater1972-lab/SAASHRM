@@ -1,4 +1,4 @@
-import {
+﻿import {
   Injectable,
   NotFoundException,
   ConflictException,
@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '@common/prisma/prisma.service';
 import { AuditService } from './audit.service';
+import { invalidateAccessCache } from '@common/guards/tenant-access.guard';
 import { paginate } from '@common/prisma/pagination.util';
 import { CreateUserDto, UpdateUserDto, ResetPasswordDto } from '../dto/create-user.dto';
 import { UserQueryDto } from '../dto/user-query.dto';
@@ -87,9 +88,15 @@ export class UserManagementService {
     if (dto.roleIds?.length) {
       const roles = await this.prisma.role.findMany({
         where: { id: { in: dto.roleIds }, tenantId, deletedAt: null },
+        include: {
+          rolePermissions: { include: { permission: { select: { module: true } } } },
+        },
       });
       if (roles.length !== dto.roleIds.length) {
         throw new BadRequestException('One or more role IDs are invalid for this tenant');
+      }
+      if (roles.some((role) => role.rolePermissions.some((rp) => rp.permission.module.startsWith('platform:')))) {
+        throw new ForbiddenException('Role platform tidak boleh diberikan melalui endpoint tenant');
       }
     }
 
@@ -209,6 +216,7 @@ export class UserManagementService {
       oldValue: { status: current.status },
       newValue: { status },
     });
+    invalidateAccessCache(id);
     return this.sanitize(updated) as User;
   }
 
@@ -266,3 +274,4 @@ export class UserManagementService {
     return randomBytes(9).toString('base64').replace(/[^a-zA-Z0-9]/g, '').slice(0, 12) + 'A1!';
   }
 }
+

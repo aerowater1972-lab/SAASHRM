@@ -12,6 +12,8 @@ import {
 } from '@/lib/hooks/benefits';
 import { fetchFinalSettlement } from '@/lib/api/benefits';
 import { fetchDisciplinaryHistory, fetchEmployeeK3Profile } from '@/lib/api/employee-relations';
+import { useOffboardingMilestonesByResignation } from '@/lib/hooks/offboarding-milestones';
+import { useExitInterviewStats, useCreateExitInterview } from '@/lib/hooks/exit-interview';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -33,6 +35,13 @@ const statusVariant: Record<string, 'success' | 'warning' | 'destructive' | 'sec
 export default function ResignationDetailPage() {
   const params = useParams();
   const router = useRouter();
+
+  const navItems = [
+    { label: 'Settlement', href: '/dashboard/resignations/[id]', active: true },
+    { label: 'Exit Interview', href: '/dashboard/resignations/[id]/exit-interview' },
+    { label: 'Milestones', href: '/dashboard/offboarding/schedule' },
+  ];
+
   const { data: req, isLoading, error, refetch } = useResignation(params.id as string);
   const createFinalSettlement = useCreateFinalSettlement();
   const approveResignation = useApproveResignation();
@@ -50,6 +59,10 @@ export default function ResignationDetailPage() {
   const [k3Profile, setK3Profile] = useState<any>(null);
   const [loadingER, setLoadingER] = useState(false);
   const [calculatedSeverance, setCalculatedSeverance] = useState<number | null>(null);
+
+  const milestonesQuery = useOffboardingMilestonesByResignation(params.tenantId as string, params.id as string);
+  const exitStats = useExitInterviewStats(params.tenantId as string);
+  const createExitInterviewMutation = useCreateExitInterview();
 
   const loadSettlement = () => {
     fetchFinalSettlement(params.id as string)

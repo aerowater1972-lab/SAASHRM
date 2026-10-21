@@ -1,11 +1,15 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Optional, Inject } from '@nestjs/common';
 import { PrismaService } from '@common/prisma/prisma.service';
 import { AnnouncementStatus, AnnouncementAudience, AnnouncementType, AnnouncementPriority } from '@prisma/client';
 import { CreateAnnouncementDto, UpdateAnnouncementDto, UpdateAnnouncementStatusDto } from '../dto/announcement.dto';
+import { MailService } from '@modules/integrations/services/mail.service';
 
 @Injectable()
 export class AnnouncementService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly mail?: MailService,
+  ) {}
 
   async findAll(
     tenantId: string,
@@ -85,13 +89,20 @@ export class AnnouncementService {
         allowComments: dto.allowComments ?? true,
         createdById: userId,
       },
-      include: { creator: { select: { id: true, fullName: true } } },
+      include: { creator: { select: { id: true, fullName: true, email: true } } },
+    }).then(async (announcement) => {
+      if (status === AnnouncementStatus.PUBLISHED && this.mail) {
+        await this.sendAnnouncementEmail(tenantId, announcement).catch(() => undefined);
+      }
+      return announcement;
     });
   }
 
   async update(tenantId: string, id: string, dto: UpdateAnnouncementDto) {
     const existing = await this.prisma.announcement.findFirst({ where: { id, tenantId, deletedAt: null } });
     if (!existing) throw new NotFoundException('Announcement not found');
+
+    const wasPublished = existing.status === AnnouncementStatus.PUBLISHED;
 
     const data: any = {};
     if (dto.title !== undefined) data.title = dto.title;
@@ -106,12 +117,19 @@ export class AnnouncementService {
     if (dto.readReceiptRequired !== undefined) data.readReceiptRequired = dto.readReceiptRequired;
     if (dto.allowComments !== undefined) data.allowComments = dto.allowComments;
 
-    const announcement = await this.prisma.announcement.update({ where: { id }, data });
+    const announcement = await this.prisma.announcement.update({ where: { id }, data, include: { creator: { select: { id: true, fullName: true, email: true } } } });
+    if (!wasPublished && announcement.status === AnnouncementStatus.PUBLISHED && this.mail) {
+      await this.sendAnnouncementEmail(tenantId, announcement).catch(() => undefined);
+    }
     if (announcement.status === AnnouncementStatus.SCHEDULED && announcement.publishAt) {
       if (new Date(announcement.publishAt) <= new Date()) {
         return this.prisma.announcement.update({
           where: { id },
           data: { status: AnnouncementStatus.PUBLISHED },
+          include: { creator: { select: { id: true, fullName: true, email: true } } },
+        }).then(async (updated) => {
+          if (this.mail) await this.sendAnnouncementEmail(tenantId, updated).catch(() => undefined);
+          return updated;
         });
       }
     }
@@ -122,10 +140,19 @@ export class AnnouncementService {
     const existing = await this.prisma.announcement.findFirst({ where: { id, tenantId, deletedAt: null } });
     if (!existing) throw new NotFoundException('Announcement not found');
 
-    return this.prisma.announcement.update({
+    const wasPublished = existing.status === AnnouncementStatus.PUBLISHED;
+
+    const result = await this.prisma.announcement.update({
       where: { id },
       data: { status: dto.status, publishAt: dto.status === AnnouncementStatus.PUBLISHED ? existing.publishAt ?? new Date() : existing.publishAt },
+      include: { creator: { select: { id: true, fullName: true, email: true } } },
     });
+
+    if (!wasPublished && dto.status === AnnouncementStatus.PUBLISHED && this.mail) {
+      await this.sendAnnouncementEmail(tenantId, result).catch(() => undefined);
+    }
+
+    return result;
   }
 
   async delete(tenantId: string, id: string) {
@@ -141,7 +168,76 @@ export class AnnouncementService {
     return this.prisma.announcement.update({
       where: { id },
       data: { status: AnnouncementStatus.PUBLISHED, publishAt: new Date() },
+      include: { creator: { select: { id: true, fullName: true, email: true } } },
+    }).then(async (announcement) => {
+      if (this.mail) await this.sendAnnouncementEmail(tenantId, announcement).catch(() => undefined);
+      return announcement;
     });
+  }
+
+  /**
+   * Best-effort email notification to target audience of a published announcement.
+   * Resolves recipients based on targetAudience/targetIds; falls back to ALL users.
+   */
+  private async sendAnnouncementEmail(tenantId: string, announcement: any) {
+    if (!this.mail) return;
+
+    let userEmails: string[] = [];
+
+    if (announcement.targetAudience === AnnouncementAudience.ALL || !announcement.targetAudience) {
+      const users = await this.prisma.user.findMany({
+        where: { tenantId, deletedAt: null, status: { not: 'INACTIVE' } },
+        select: { email: true },
+      });
+      userEmails = users.map((u) => u.email).filter(Boolean);
+    } else if (announcement.targetAudience === AnnouncementAudience.USER && announcement.targetIds?.length) {
+      const users = await this.prisma.user.findMany({
+        where: { id: { in: announcement.targetIds }, tenantId, deletedAt: null },
+        select: { email: true },
+      });
+      userEmails = users.map((u) => u.email).filter(Boolean);
+    } else if (announcement.targetAudience === AnnouncementAudience.DEPARTMENT && announcement.targetIds?.length) {
+      const employees = await this.prisma.employee.findMany({
+        where: {
+          tenantId,
+          deletedAt: null,
+          employments: {
+            some: { departmentId: { in: announcement.targetIds }, isActive: true },
+          },
+        },
+        select: { email: true },
+      });
+      userEmails = employees.map((e) => e.email).filter(Boolean);
+    } else if (announcement.targetAudience === AnnouncementAudience.ROLE && announcement.targetIds?.length) {
+      const users = await this.prisma.user.findMany({
+        where: { tenantId, deletedAt: null },
+        select: { email: true, userRoles: { select: { roleId: true } } },
+      });
+      userEmails = users
+        .filter((u) => u.userRoles?.some((ur) => announcement.targetIds!.includes(ur.roleId)))
+        .map((u) => u.email)
+        .filter(Boolean);
+    }
+
+    if (!userEmails.length) return;
+
+    const creator = announcement.creator?.fullName || 'System';
+    const subject = `[Flexy HRMS] ${announcement.title}`;
+    const html = `
+      <div style="font-family: system-ui, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+        <h2 style="color: #1f2937;">${announcement.title}</h2>
+        <p style="color: #4b5563; line-height: 1.6;">${announcement.content}</p>
+        <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;">
+        <p style="color: #6b7280; font-size: 14px;">
+          Posted by <strong>${creator}</strong> on ${new Date(announcement.createdAt).toLocaleDateString()}<br>
+          Type: ${announcement.type} | Priority: ${announcement.priority}
+        </p>
+      </div>
+    `;
+
+    await Promise.allSettled(userEmails.map((to) =>
+      this.mail!.sendMail({ to, subject, text: announcement.content, html })
+    ));
   }
 
   async stats(tenantId: string) {

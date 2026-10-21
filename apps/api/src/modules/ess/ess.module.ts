@@ -5,6 +5,7 @@ import { PrismaModule } from '@common/prisma/prisma.module';
 import { EmployeeModule } from '@modules/employee/employee.module';
 import { AttendanceModule } from '@modules/attendance/attendance.module';
 import { HelpdeskModule } from '@modules/helpdesk/helpdesk.module';
+import { IntegrationsModule } from '@modules/integrations/integrations.module';
 import { ProfileController, EssK3Controller } from './controllers/profile.controller';
 import { ProfileChangeRequestController } from './controllers/profile-change-request.controller';
 import { DashboardController } from './controllers/dashboard.controller';
@@ -40,6 +41,9 @@ const NOTIFICATION_SWEEP_MS = 60 * 60 * 1000; // BR-05: hourly archive sweep
     EmployeeModule,
     AttendanceModule,
     HelpdeskModule,
+    // PayslipService (dideklarasikan ulang di modul ini) memerlukan MailService
+    // dari IntegrationsModule; import modul tidak bersifat transitif.
+    IntegrationsModule,
     MulterModule.register({
       storage: memoryStorage(),
       limits: { fileSize: 5 * 1024 * 1024, files: 1 },

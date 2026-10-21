@@ -1,28 +1,39 @@
-import { Controller, Get, Post, Put, Param, Body, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TenantService } from '../services/tenant.service';
 import { CreateTenantDto } from '../dto/create-tenant.dto';
 import { UpdateTenantDto } from '../dto/update-tenant.dto';
 import { CreateEntityDto } from '../dto/create-entity.dto';
 import { AuthGuard } from '@common/guards/auth.guard';
+import { PlatformAdminGuard } from '@common/guards/platform-admin.guard';
 import { PermissionGuard } from '@common/guards/permission.guard';
 import { Permissions } from '@common/decorators/permissions.decorator';
 import { Public } from '@common/decorators/public.decorator';
-import { TenantId } from '@common/decorators/tenant.decorator';
+import { CurrentUser } from '@common/decorators/current-user.decorator';
 
-@ApiTags('Admin - Tenants')
+@ApiTags('Platform - Tenants')
 @ApiBearerAuth()
-@UseGuards(AuthGuard, PermissionGuard)
+@UseGuards(AuthGuard, PlatformAdminGuard, PermissionGuard)
 @Controller('admin/tenants')
 export class TenantController {
   constructor(private readonly tenantService: TenantService) {}
 
   @Post()
-  @Permissions('admin:tenant:create')
-  @ApiOperation({ summary: 'Create a new tenant' })
-  create(@Body() dto: CreateTenantDto) {
-    return this.tenantService.create(dto);
+  @Permissions('platform:tenant:create')
+  @ApiOperation({ summary: 'Provision a new tenant (onboarding)' })
+  create(@Body() dto: CreateTenantDto, @CurrentUser('sub') actorId: string) {
+    return this.tenantService.create(dto, actorId);
   }
 
   @Get('public/list')
@@ -34,49 +45,91 @@ export class TenantController {
   }
 
   @Get()
-  @Permissions('admin:tenant:read')
-  @ApiOperation({ summary: 'List all tenants' })
-  findAll() {
-    return this.tenantService.findAll();
+  @Permissions('platform:tenant:read')
+  @ApiOperation({ summary: 'List tenants with pagination and filters' })
+  findAll(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('search') search?: string,
+    @Query('status') status?: string,
+  ) {
+    return this.tenantService.findAll({
+      page: page ? parseInt(page, 10) : 1,
+      limit: limit ? parseInt(limit, 10) : 25,
+      search,
+      status,
+    });
   }
 
   @Get(':id')
-  @Permissions('admin:tenant:read')
-  @ApiOperation({ summary: 'Get tenant by ID' })
+  @Permissions('platform:tenant:read')
+  @ApiOperation({ summary: 'Get tenant detail' })
   findById(@Param('id') id: string) {
     return this.tenantService.findById(id);
   }
 
   @Put(':id')
-  @Permissions('admin:tenant:update')
+  @Permissions('platform:tenant:update')
   @ApiOperation({ summary: 'Update tenant' })
   update(@Param('id') id: string, @Body() dto: UpdateTenantDto) {
     return this.tenantService.update(id, dto);
   }
 
+  @Post(':id/suspend')
+  @Permissions('platform:tenant:update')
+  @ApiOperation({ summary: 'Suspend tenant access with a reason' })
+  suspend(
+    @Param('id') id: string,
+    @Body('reason') reason: string,
+    @CurrentUser('sub') actorId: string,
+  ) {
+    return this.tenantService.suspend(id, reason, actorId);
+  }
+
+  @Post(':id/reactivate')
+  @Permissions('platform:tenant:update')
+  @ApiOperation({ summary: 'Reactivate tenant access' })
+  reactivate(@Param('id') id: string, @CurrentUser('sub') actorId: string) {
+    return this.tenantService.reactivate(id, actorId);
+  }
+
+  @Delete(':id')
+  @Permissions('platform:tenant:delete')
+  @ApiOperation({ summary: 'Soft-delete a tenant' })
+  remove(@Param('id') id: string, @CurrentUser('sub') actorId: string) {
+    return this.tenantService.remove(id, actorId);
+  }
+
+  @Post(':id/restore')
+  @Permissions('platform:tenant:delete')
+  @ApiOperation({ summary: 'Restore a soft-deleted tenant' })
+  restore(@Param('id') id: string, @CurrentUser('sub') actorId: string) {
+    return this.tenantService.restore(id, actorId);
+  }
+
   @Post(':id/entities')
-  @Permissions('admin:entity:create')
+  @Permissions('platform:entity:create')
   @ApiOperation({ summary: 'Create entity under tenant' })
   createEntity(@Param('id') tenantId: string, @Body() dto: CreateEntityDto) {
     return this.tenantService.createEntity(tenantId, dto);
   }
 
   @Get(':id/entities')
-  @Permissions('admin:entity:read')
+  @Permissions('platform:entity:read')
   @ApiOperation({ summary: 'List entities for tenant' })
   listEntities(@Param('id') tenantId: string) {
     return this.tenantService.listEntities(tenantId);
   }
 
   @Get(':id/hierarchy')
-  @Permissions('admin:tenant:read')
+  @Permissions('platform:tenant:read')
   @ApiOperation({ summary: 'Get tenant company hierarchy tree' })
   getHierarchy(@Param('id') id: string) {
     return this.tenantService.getHierarchy(id);
   }
 
   @Get(':id/descendants')
-  @Permissions('admin:tenant:read')
+  @Permissions('platform:tenant:read')
   @ApiOperation({ summary: 'Get all descendant tenants (flattened)' })
   getDescendants(@Param('id') id: string) {
     return this.tenantService.getDescendants(id);

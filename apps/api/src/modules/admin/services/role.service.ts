@@ -1,4 +1,9 @@
-import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '@common/prisma/prisma.service';
 import { CreateRoleDto } from '../dto/create-role.dto';
 import { AssignPermissionDto } from '../dto/assign-permission.dto';
@@ -62,8 +67,27 @@ export class RoleService {
     return { message: 'Role deleted successfully' };
   }
 
-  async assignPermissions(tenantId: string, roleId: string, dto: AssignPermissionDto) {
+  async assignPermissions(
+    tenantId: string,
+    roleId: string,
+    dto: AssignPermissionDto,
+    allowPlatformPermissions = false,
+  ) {
     await this.findById(tenantId, roleId);
+
+    if (!allowPlatformPermissions) {
+      const forbidden = dto.permissionKeys.filter(
+        (key) =>
+          key.startsWith('platform:') ||
+          key.startsWith('admin:tenant:') ||
+          key.startsWith('admin:entity:'),
+      );
+      if (forbidden.length > 0) {
+        throw new ForbiddenException(
+          `Tenant role tidak boleh memegang permission control-plane: ${forbidden.join(', ')}`,
+        );
+      }
+    }
 
     const whereClause = (key: string) => {
       // Permission keys are 3-segment (admin:audit:read). Split on the LAST
@@ -122,8 +146,23 @@ export class RoleService {
     return this.findById(tenantId, roleId);
   }
 
-  async assignRoleToUser(tenantId: string, userId: string, dto: AssignRoleDto) {
+  async assignRoleToUser(
+    tenantId: string,
+    userId: string,
+    dto: AssignRoleDto,
+    allowPlatformPermissions = false,
+  ) {
     const role = await this.findById(tenantId, dto.roleId);
+    if (
+      !allowPlatformPermissions &&
+      (role.rolePermissions ?? []).some(
+        (rp) =>
+          rp.permission.module.startsWith('platform:') ||
+          ['admin:tenant', 'admin:entity'].includes(rp.permission.module),
+      )
+    ) {
+      throw new ForbiddenException('Role platform tidak boleh diberikan oleh admin tenant');
+    }
 
     const user = await this.prisma.user.findFirst({
       where: { id: userId, tenantId },
@@ -141,8 +180,16 @@ export class RoleService {
     return { message: `Role "${role.name}" assigned to user ${user.fullName}` };
   }
 
-  async listPermissions() {
+  async listPermissions(includePlatformPermissions = false) {
     return this.prisma.permission.findMany({
+      where: includePlatformPermissions
+        ? {}
+        : {
+            NOT: [
+              { module: { startsWith: 'platform:' } },
+              { module: { in: ['admin:tenant', 'admin:entity'] } },
+            ],
+          },
       orderBy: [{ module: 'asc' }, { action: 'asc' }],
     });
   }

@@ -109,10 +109,50 @@ export async function verifyLiveness(data: {
   return api.post('/attendance/biometric/liveness/verify', data);
 }
 
-// ——— Server-side face pipeline (P0 batch 2) ———
-// Liveness & embedding dinilai/dihitung SERVER via provider. Klien hanya
-// mengunggah rangkaian frame; token server-verified yang diterbitkan dipakai
-// untuk enroll/verify/clock (menutup enroll tanpa liveness + embedding palsu).
+// ——— Riwayat verifikasi liveness untuk monitoring HR (paritas Talenta:
+// "tim HR dapat memantau riwayat absensi, proses verifikasi, serta potensi
+// anomali melalui dashboard yang tersedia") ———
+
+export type FaceSessionStatus = 'PENDING' | 'VERIFIED' | 'FAILED';
+
+export type FaceSession = {
+  id: string;
+  employeeId: string;
+  employee?: { fullName?: string; employeeId?: string } | null;
+  provider: string;
+  purpose: FacePurpose;
+  status: FaceSessionStatus;
+  live: boolean | null;
+  liveScore: number | null;
+  frameCount: number | null;
+  failureReason: string | null;
+  createdAt: string;
+  verifiedAt: string | null;
+  expiresAt: string;
+};
+
+export type FaceSessionListParams = {
+  employeeId?: string;
+  status?: FaceSessionStatus | 'ALL';
+  limit?: number;
+  cursor?: string;
+};
+
+export type FaceSessionListResult = {
+  data: FaceSession[];
+  nextCursor: string | null;
+  hasMore: boolean;
+};
+
+export async function listFaceSessions(params?: FaceSessionListParams): Promise<FaceSessionListResult> {
+  const search = new URLSearchParams();
+  if (params?.employeeId) search.set('employeeId', params.employeeId);
+  if (params?.status && params.status !== 'ALL') search.set('status', params.status);
+  if (params?.limit != null) search.set('limit', String(params.limit));
+  if (params?.cursor) search.set('cursor', params.cursor);
+  const qs = search.toString();
+  return api.get<FaceSessionListResult>(`/attendance/biometric/face/session/history${qs ? `?${qs}` : ''}`);
+}
 
 export type FacePurpose = 'ENROLL' | 'VERIFY' | 'CLOCK_IN' | 'CLOCK_OUT';
 

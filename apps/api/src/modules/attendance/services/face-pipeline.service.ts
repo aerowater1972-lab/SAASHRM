@@ -52,9 +52,9 @@ export class FacePipelineService {
     this.defaultMinLivenessScore = Number(config.get('MIN_LIVENESS_SCORE', 0.6));
   }
 
-  /** Apakah pipeline server-side aktif (FACE_PROVIDER != off). */
+  /** Apakah pipeline server-side aktif (FACE_PROVIDER != off, default local aktif). */
   get enabled(): boolean {
-    return String(this.config.get('FACE_PROVIDER', 'off')).toLowerCase() !== 'off';
+    return String(this.config.get('FACE_PROVIDER', 'local')).toLowerCase() !== 'off';
   }
 
   get providerName(): string {
@@ -258,6 +258,21 @@ export class FacePipelineService {
     const hasMore = sessions.length > limit;
     const data = hasMore ? sessions.slice(0, limit) : sessions;
     const nextCursor = data.length > 0 ? data[data.length - 1].id : null;
-    return { data, nextCursor, hasMore };
+    // Sertakan nama karyawan agar dashboard HR langsung terbaca (tanpa join
+    // Prisma — FaceLivenessSession hanya menyimpan employeeId string).
+    const ids = [...new Set(data.map((s) => s.employeeId))];
+    const employees =
+      ids.length > 0
+        ? await this.prisma.employee.findMany({
+            where: { tenantId, id: { in: ids } },
+            select: { id: true, fullName: true, employeeId: true },
+          })
+        : [];
+    const byId = new Map(employees.map((e) => [e.id, e]));
+    return {
+      data: data.map((s) => ({ ...s, employee: byId.get(s.employeeId) ?? null })),
+      nextCursor,
+      hasMore,
+    };
   }
 }

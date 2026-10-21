@@ -35,6 +35,7 @@ export interface HrDocument {
   updatedAt: string;
   deletedAt: string | null;
   publishedAt: string | null;
+  templateVariables?: TemplateVariable[];
   category?: DocumentCategory | { id: string; name: string; color: string | null; icon: string | null } | null;
   creator?: { id: string; fullName: string; email: string } | null;
   versions?: DocumentVersion[];
@@ -89,6 +90,32 @@ export interface DocumentActivity {
   ipAddress: string | null;
   createdAt: string;
   user?: { id: string; fullName: string; email: string };
+}
+
+export interface TemplateVariable {
+  id: string;
+  documentId: string;
+  name: string;
+  label: string;
+  type: string;
+  description: string | null;
+  isRequired: boolean;
+  defaultValue: string | null;
+  sortOrder: number;
+  createdAt: string;
+}
+
+export interface DocumentGeneration {
+  id: string;
+  templateId: string;
+  employeeId: string | null;
+  generatedDocumentId: string | null;
+  status: string;
+  variableValues: Record<string, string> | null;
+  renderedContent: string | null;
+  errorMessage: string | null;
+  generatedAt: string | null;
+  createdAt: string;
 }
 
 export interface DocumentListParams {
@@ -165,4 +192,55 @@ export async function requestDocumentSignature(id: string, userIds: string[]): P
 
 export async function signDocument(id: string, data: Record<string, unknown>): Promise<DocumentSignature> {
   return api.post<DocumentSignature>(`/documents/${id}/signature`, data);
+}
+
+// ---------- Template Variables ----------
+
+export async function fetchTemplateVariables(documentId: string): Promise<TemplateVariable[]> {
+  return api.get<TemplateVariable[]>(`/documents/${documentId}/variables`);
+}
+
+export async function createTemplateVariable(documentId: string, data: Record<string, unknown>): Promise<TemplateVariable> {
+  return api.post<TemplateVariable>(`/documents/${documentId}/variables`, data);
+}
+
+export async function updateTemplateVariable(documentId: string, variableId: string, data: Record<string, unknown>): Promise<TemplateVariable> {
+  return api.put<TemplateVariable>(`/documents/${documentId}/variables/${variableId}`, data);
+}
+
+export async function deleteTemplateVariable(documentId: string, variableId: string): Promise<void> {
+  return api.delete(`/documents/${documentId}/variables/${variableId}`);
+}
+
+// ---------- Template Preview & Generation ----------
+
+export interface PreviewTemplateResponse {
+  templateId: string;
+  title: string;
+  renderedContent: string;
+  variableValues: Record<string, string>;
+  missingVariables: string[];
+}
+
+export async function previewTemplate(documentId: string, data: Record<string, unknown>): Promise<PreviewTemplateResponse> {
+  return api.post<PreviewTemplateResponse>(`/documents/${documentId}/preview`, data);
+}
+
+export interface GenerateFromTemplateResponse {
+  generationId: string;
+  documentId: string;
+  status: string;
+}
+
+export async function generateFromTemplate(documentId: string, data: Record<string, unknown>): Promise<GenerateFromTemplateResponse> {
+  return api.post<GenerateFromTemplateResponse>(`/documents/${documentId}/generate`, data);
+}
+
+export interface BulkGenerateFromTemplateResponse {
+  templateId: string;
+  results: Array<{ employeeId: string; status: string; documentId?: string; error?: string }>;
+}
+
+export async function bulkGenerateFromTemplate(documentId: string, data: Record<string, unknown>): Promise<BulkGenerateFromTemplateResponse> {
+  return api.post<BulkGenerateFromTemplateResponse>(`/documents/${documentId}/generate/bulk`, data);
 }

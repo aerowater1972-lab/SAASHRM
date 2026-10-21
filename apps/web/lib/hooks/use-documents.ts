@@ -9,6 +9,10 @@ import type {
   DocumentSignature,
   DocumentActivity,
   DocumentListParams,
+  TemplateVariable,
+  PreviewTemplateResponse,
+  GenerateFromTemplateResponse,
+  BulkGenerateFromTemplateResponse,
 } from '@/lib/api/documents';
 
 export function useDocumentCategories() {
@@ -139,6 +143,77 @@ export function useRequestDocumentSignature() {
     mutationFn: ({ id, userIds }) => documentsApi.requestDocumentSignature(id, userIds),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.documents.detail(variables.id) });
+    },
+  });
+}
+
+// ---------- Template Variables Hooks ----------
+
+export function useTemplateVariables(documentId: string) {
+  return useQuery<TemplateVariable[], Error>({
+    queryKey: queryKeys.documents.variables(documentId),
+    queryFn: () => documentsApi.fetchTemplateVariables(documentId),
+    enabled: !!documentId,
+  });
+}
+
+export function useCreateTemplateVariable(documentId: string) {
+  const queryClient = useQueryClient();
+  return useMutation<TemplateVariable, Error, Record<string, unknown>>({
+    mutationFn: (data) => documentsApi.createTemplateVariable(documentId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.documents.variables(documentId) });
+    },
+  });
+}
+
+export function useUpdateTemplateVariable(documentId: string) {
+  const queryClient = useQueryClient();
+  return useMutation<TemplateVariable, Error, { variableId: string; data: Record<string, unknown> }>({
+    mutationFn: ({ variableId, data }) => documentsApi.updateTemplateVariable(documentId, variableId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.documents.variables(documentId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.documents.detail(documentId) });
+    },
+  });
+}
+
+export function useDeleteTemplateVariable(documentId: string) {
+  const queryClient = useQueryClient();
+  return useMutation<void, Error, string>({
+    mutationFn: (variableId) => documentsApi.deleteTemplateVariable(documentId, variableId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.documents.variables(documentId) });
+    },
+  });
+}
+
+// ---------- Template Preview & Generation Hooks ----------
+
+export function usePreviewTemplate() {
+  return useMutation<PreviewTemplateResponse, Error, { documentId: string; data: Record<string, unknown> }>({
+    mutationFn: ({ documentId, data }) => documentsApi.previewTemplate(documentId, data),
+  });
+}
+
+export function useGenerateFromTemplate() {
+  const queryClient = useQueryClient();
+  return useMutation<GenerateFromTemplateResponse, Error, { documentId: string; data: Record<string, unknown> }>({
+    mutationFn: ({ documentId, data }) => documentsApi.generateFromTemplate(documentId, data),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.documents.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.documents.detail(variables.documentId) });
+    },
+  });
+}
+
+export function useBulkGenerateFromTemplate() {
+  const queryClient = useQueryClient();
+  return useMutation<BulkGenerateFromTemplateResponse, Error, { documentId: string; data: Record<string, unknown> }>({
+    mutationFn: ({ documentId, data }) => documentsApi.bulkGenerateFromTemplate(documentId, data),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.documents.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.documents.detail(variables.documentId) });
     },
   });
 }

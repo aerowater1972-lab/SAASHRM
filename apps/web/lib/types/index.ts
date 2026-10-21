@@ -1095,6 +1095,120 @@ export interface EnpsTrend {
 }
 
 // =======================================================================
+// Forms / Surveys / Polls
+// =======================================================================
+
+export type FormType = 'FORM' | 'SURVEY' | 'POLL';
+export type FormStatus = 'DRAFT' | 'ACTIVE' | 'CLOSED' | 'ARCHIVED';
+export type FormFieldType =
+  | 'TEXT'
+  | 'TEXTAREA'
+  | 'NUMBER'
+  | 'DATE'
+  | 'SINGLE_CHOICE'
+  | 'MULTIPLE_CHOICE'
+  | 'DROPDOWN'
+  | 'RATING'
+  | 'LIKERT_5'
+  | 'NPS'
+  | 'BOOLEAN';
+
+export interface FormConditionalLogic {
+  fieldId: string;
+  operator: 'equals' | 'not_equals' | 'in' | 'not_in' | 'is_answered';
+  value?: any;
+}
+
+export interface FormField {
+  id: string;
+  formId?: string;
+  label: string;
+  description?: string | null;
+  fieldType: FormFieldType;
+  options?: string[] | null;
+  isRequired: boolean;
+  order: number;
+  placeholder?: string | null;
+  validation?: Record<string, any> | null;
+  conditionalLogic?: FormConditionalLogic | null;
+}
+
+export interface HrForm {
+  id: string;
+  tenantId: string;
+  title: string;
+  description?: string | null;
+  type: FormType;
+  status: FormStatus;
+  isAnonymous: boolean;
+  allowMultipleResponses: boolean;
+  targetScope?: string | null;
+  shareToken?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  thankYouMessage?: string | null;
+  settings?: Record<string, any>;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  fields?: FormField[];
+  fieldCount?: number;
+  _count?: { responses: number };
+}
+
+export interface FormResponseRow {
+  id: string;
+  respondentId: string | null;
+  respondentName: string | null;
+  answers: Record<string, any>;
+  durationMs?: number | null;
+  submittedAt: string;
+}
+
+export interface FormFieldAnalytics {
+  id: string;
+  label: string;
+  fieldType: FormFieldType;
+  isRequired: boolean;
+  order: number;
+  answered: number;
+  skipped: number;
+  distribution?: { value: string; count: number; percentage: number }[];
+  average?: number;
+  min?: number;
+  max?: number;
+  samples?: string[];
+}
+
+export interface FormAnalytics {
+  form: {
+    id: string;
+    title: string;
+    type: FormType;
+    status: FormStatus;
+    isAnonymous: boolean;
+    startDate?: string | null;
+    endDate?: string | null;
+    createdAt: string;
+  };
+  totalResponses: number;
+  uniqueRespondents: number;
+  completionRate: number;
+  firstResponseAt?: string | null;
+  lastResponseAt?: string | null;
+  fields: FormFieldAnalytics[];
+}
+
+export interface FormTemplate {
+  key: string;
+  name: string;
+  description: string;
+  type: FormType;
+  fields: Array<Omit<FormField, 'id'> & { id?: string }>;
+}
+
+
+// =======================================================================
 // Manpower Planning
 // =======================================================================
 

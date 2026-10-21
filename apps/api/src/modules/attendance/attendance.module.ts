@@ -77,6 +77,9 @@ import { PayrollAdjustmentService } from '@modules/payroll/services/payroll-adju
     LivenessService,
     LiveTrackingService,
     ShiftRotationService,
+    // EssModule mendeklarasikan ulang AttendanceService sebagai provider,
+    // sehingga QrTokenService (dependency AttendanceService) harus diekspor.
+    QrTokenService,
   ],
 })
 export class AttendanceModule {}

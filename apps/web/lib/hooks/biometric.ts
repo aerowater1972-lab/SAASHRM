@@ -3,6 +3,7 @@ import {
   enrollBiometric,
   enrollBiometricForEmployee,
   listBiometricsForEmployee,
+  listFaceSessions,
   setBiometricActive,
   deleteBiometricCredential,
   verifyFace,
@@ -10,6 +11,7 @@ import {
   updateAntiSpoofSettings,
   AntiSpoofUpdate,
   BiometricType,
+  FaceSessionListParams,
 } from '@/lib/api/biometric';
 
 export function useEnrollBiometric() {
@@ -92,5 +94,17 @@ export function useUpdateAntiSpoofSettings() {
       qc.setQueryData(['admin', 'anti-spoof', 'settings'], data);
       qc.invalidateQueries({ queryKey: ['admin', 'anti-spoof', 'settings'] });
     },
+  });
+}
+
+/**
+ * Riwayat verifikasi liveness wajah untuk monitoring HR (paritas Talenta
+ * Liveness Validation: "tim HR dapat memantau ... proses verifikasi, serta
+ * potensi anomali melalui dashboard yang tersedia").
+ */
+export function useFaceSessions(params?: FaceSessionListParams) {
+  return useQuery({
+    queryKey: ['admin', 'face-sessions', params ?? {}],
+    queryFn: () => listFaceSessions(params),
   });
 }
