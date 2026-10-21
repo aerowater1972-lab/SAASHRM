@@ -9,6 +9,7 @@ import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { GlobalHttpExceptionFilter } from './common/filters/http-exception.filter';
+import { tenantRateLimit } from './common/middleware/tenant-rate-limit.middleware';
 
 async function bootstrap() {
   initSentry();
@@ -31,6 +32,7 @@ async function bootstrap() {
   app.use(helmet());
   app.use(compression());
   app.use(cookieParser());
+  app.use(tenantRateLimit);
 
   const rawOrigin = configService.get<string>('CORS_ORIGIN', 'http://localhost:3001');
   const origins = rawOrigin
