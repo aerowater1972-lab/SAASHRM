@@ -290,6 +290,29 @@ export class TenantService {
     return updated;
   }
 
+  async updateDomain(id: string, domain: string | null) {
+    const current = await this.findById(id);
+    if (domain && domain !== current.domain) {
+      const taken = await this.prisma.tenant.findUnique({ where: { domain } });
+      if (taken) throw new ConflictException(`Domain "${domain}" already used`);
+    }
+    return this.prisma.tenant.update({
+      where: { id },
+      data: { domain, customDomainVerified: domain ? current.customDomainVerified : false },
+    });
+  }
+
+  async verifyDomain(id: string, verified: boolean) {
+    const current = await this.findById(id);
+    return this.prisma.tenant.update({
+      where: { id },
+      data: {
+        customDomainVerified: verified === true,
+        customDomainVerifiedAt: verified === true ? new Date() : null,
+      },
+    });
+  }
+
   async suspend(id: string, reason: string, actorId?: string) {
     if (!reason?.trim()) {
       throw new BadRequestException('Alasan suspend wajib diisi');

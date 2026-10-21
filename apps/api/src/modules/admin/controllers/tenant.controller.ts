@@ -68,6 +68,26 @@ export class TenantController {
     return this.tenantService.findById(id);
   }
 
+  @Put(':id/domain')
+  @Permissions('platform:tenant:update')
+  @ApiOperation({ summary: 'Set custom domain untuk tenant' })
+  setDomain(
+    @Param('id') id: string,
+    @Body('domain') domain: string | null,
+  ) {
+    return this.tenantService.updateDomain(id, domain);
+  }
+
+  @Post(':id/domain/verify')
+  @Permissions('platform:tenant:update')
+  @ApiOperation({ summary: 'Tandai custom domain terverifikasi' })
+  verifyDomain(
+    @Param('id') id: string,
+    @Body('verified') verified: boolean,
+  ) {
+    return this.tenantService.verifyDomain(id, verified === true);
+  }
+
   @Put(':id')
   @Permissions('platform:tenant:update')
   @ApiOperation({ summary: 'Update tenant' })
