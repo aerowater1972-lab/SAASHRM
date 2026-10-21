@@ -11,6 +11,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '@common/prisma/prisma.service';
 import { NotificationService } from '@modules/shared/notification/notification.service';
 import { MailService } from '@modules/integrations/services/mail.service';
+import { PdfInvoiceService } from './pdf-invoice.service';
 import { invalidateAccessCache } from '@common/guards/tenant-access.guard';
 import {
   AssignSubscriptionDto,
@@ -36,6 +37,7 @@ export class BillingService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationService,
     private readonly mail: MailService,
+    private readonly pdfInvoice: PdfInvoiceService,
   ) {}
 
   // ====================== PLANS ======================
@@ -345,7 +347,7 @@ export class BillingService {
       return created;
     });
 
-    void this.sendInvoiceEmail(invoice, sub.tenantId, sub.tenant.name, sub.plan.name);
+    void this.sendInvoiceEmail(invoice.id, sub.tenantId, sub.tenant.name, sub.plan.name);
     return invoice;
   }
 
@@ -923,7 +925,7 @@ export class BillingService {
           );
           if (invoice) {
             stats.invoices++;
-            void this.sendInvoiceEmail(invoice, sub.tenantId, sub.tenant.name, sub.plan.name);
+            void this.sendInvoiceEmail(invoice.id, sub.tenantId, sub.tenant.name, sub.plan.name);
           }
         }
       }
@@ -990,12 +992,28 @@ export class BillingService {
   }
 
   private async sendInvoiceEmail(
-    invoice: { number: string; amount: any; currency: string; dueAt: Date },
+    invoiceId: string,
     tenantId: string,
     tenantName: string,
     planName: string,
   ): Promise<void> {
     try {
+      const invoice = await this.prisma.invoice.findUnique({
+        where: { id: invoiceId },
+        include: {
+          tenant: { select: { id: true, name: true } },
+          subscription: { include: { plan: { select: { code: true, name: true } } } },
+          items: true,
+        },
+      });
+      if (!invoice) {
+        this.logger.warn(`Invoice ${invoiceId} tidak ditemukan untuk email`);
+        return;
+      }
+
+      const pdfBuffer = await this.pdfInvoice.generateInvoicePdf(invoiceId);
+      const pdfBase64 = pdfBuffer.toString('base64');
+
       const admins = await this.prisma.user.findMany({
         where: {
           tenantId,
@@ -1017,7 +1035,16 @@ export class BillingService {
               `Nomor: ${invoice.number}\n` +
               `Jumlah: ${amount}\n` +
               `Jatuh tempo: ${this.formatDate(invoice.dueAt)}\n\n` +
-              `Silakan login ke Flexy HRMS untuk melihat detail invoice.`,
+              `Silakan login ke Flexy HRMS untuk melihat detail invoice.\n` +
+              `Lampiran: ${invoice.number}.pdf`,
+            html: undefined,
+            attachments: [
+              {
+                filename: `${invoice.number}.pdf`,
+                contentType: 'application/pdf',
+                data: pdfBase64,
+              },
+            ],
           }),
         ),
       );

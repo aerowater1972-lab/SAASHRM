@@ -50,7 +50,8 @@ describe('BillingService enforcement kuota', () => {
     prisma = makePrisma();
     const notifications = { create: jest.fn().mockResolvedValue({}) };
     const mail = { sendMail: jest.fn().mockResolvedValue(undefined) };
-    service = new BillingService(prisma as any, notifications as any, mail as any);
+    const pdfInvoice = { generateInvoicePdf: jest.fn().mockResolvedValue(Buffer.from('')) };
+    service = new BillingService(prisma as any, notifications as any, mail as any, pdfInvoice as any);
   });
 
   it('tenant tanpa langganan (grandfathered) tidak diblokir', async () => {
@@ -135,7 +136,8 @@ describe('BillingService status efektif', () => {
     prisma = makePrisma();
     const notifications = { create: jest.fn().mockResolvedValue({}) };
     const mail = { sendMail: jest.fn().mockResolvedValue(undefined) };
-    service = new BillingService(prisma as any, notifications as any, mail as any);
+    const pdfInvoice = { generateInvoicePdf: jest.fn().mockResolvedValue(Buffer.from('')) };
+    service = new BillingService(prisma as any, notifications as any, mail as any, pdfInvoice as any);
   });
 
   it('trial yang sudah berakhir menjadi PAST_DUE', async () => {
