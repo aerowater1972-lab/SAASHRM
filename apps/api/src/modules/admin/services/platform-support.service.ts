@@ -1,6 +1,12 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '@common/prisma/prisma.service';
+import { Prisma } from '@prisma/client';
 import {
   AddTicketNoteDto,
   CreateTicketDto,
@@ -14,9 +20,13 @@ const SLA_HOURS: Record<string, number> = {
   NORMAL: 24,
   LOW: 72,
 };
+const MAX_ESCALATION_LEVEL = 3;
+const QUOTA_WARN_RATIO = 0.9;
 
 @Injectable()
 export class PlatformSupportService {
+  private readonly logger = new Logger(PlatformSupportService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   async list(query: TicketListQueryDto) {
@@ -116,7 +126,7 @@ export class PlatformSupportService {
     if (!ticket) throw new NotFoundException(`Ticket ${id} not found`);
     if (dto.assignedToId) await this.assertPlatformUser(dto.assignedToId);
 
-    const sllDueAt =
+    const slaDueAt =
       dto.priority && dto.priority !== ticket.priority
         ? new Date(ticket.createdAt.getTime() + (SLA_HOURS[dto.priority] ?? 24) * 3_600_000)
         : undefined;
@@ -129,7 +139,7 @@ export class PlatformSupportService {
         assignedToId: dto.assignedToId,
         resolution: dto.resolution,
         category: dto.category,
-        slaDueAt: sllDueAt,
+        slaDueAt: slaDueAt,
         firstResponseAt: ticket.firstResponseAt ?? (dto.status ? new Date() : undefined),
         resolvedAt:
           dto.status === 'RESOLVED' && ticket.status !== 'RESOLVED' ? new Date() : undefined,
@@ -215,6 +225,153 @@ export class PlatformSupportService {
         status: { in: ['OPEN', 'IN_PROGRESS', 'WAITING_CUSTOMER'] },
         slaDueAt: { lt: new Date() },
       },
+    });
+  }
+
+  /**
+   * Naikkan level eskailasi tiket yang SLA-nya terlampaui dan belum di-resolve.
+   * Tiket yang belum di-assign akan di-assign ke platform admin aktif.
+   * Saat level mencapai ambang, buat PlatformIncident agar terlihat oleh Ops.
+   */
+  @Cron(CronExpression.EVERY_HOUR, { name: 'support-sla-escalation' })
+  async escalateSlaBreaches(): Promise<{ escalated: number; incidents: number }> {
+    const now = new Date();
+    const breached = await this.prisma.supportTicket.findMany({
+      where: {
+        status: { in: ['OPEN', 'IN_PROGRESS', 'WAITING_CUSTOMER'] },
+        slaDueAt: { lt: now },
+        escalationLevel: { lt: MAX_ESCALATION_LEVEL },
+      },
+    });
+
+    let escalated = 0;
+    let incidents = 0;
+    const admin = await this.getActivePlatformAdmin();
+
+    for (const ticket of breached) {
+      const nextLevel = ticket.escalationLevel + 1;
+      const updated = await this.prisma.supportTicket.update({
+        where: { id: ticket.id },
+        data: {
+          escalationLevel: nextLevel,
+          slaBreachedAt: ticket.slaBreachedAt ?? now,
+          slaDueAt: new Date(now.getTime() + (SLA_HOURS[ticket.priority] ?? 24) * 3_600_000),
+          assignedToId: ticket.assignedToId ?? admin?.id,
+        },
+      });
+
+      await this.prisma.supportTicketNote.create({
+        data: {
+          ticketId: ticket.id,
+          authorId: admin?.id ?? 'system',
+          authorName: admin?.fullName ?? 'System',
+          body: `SLA terlampaui. Eskalasi ke level ${nextLevel}.${admin ? ` Di-assign ke ${admin.fullName}.` : ''}`,
+          internal: true,
+        },
+      });
+
+      if (nextLevel >= MAX_ESCALATION_LEVEL) {
+        const existing = await this.prisma.platformIncident.findFirst({
+          where: {
+            type: 'SUPPORT',
+            status: 'OPEN',
+            title: { contains: ticket.number },
+          },
+        });
+        if (!existing) {
+          await this.prisma.platformIncident.create({
+            data: {
+              type: 'SUPPORT',
+              severity: 'HIGH',
+              status: 'OPEN',
+              title: `SLA terlampaui berulang: ${ticket.number}`,
+              description: `Tiket ${ticket.number} (${ticket.subject}) telah melewati batas eskalasi maksimum.`,
+              tenantId: ticket.tenantId,
+              metadata: { ticketId: ticket.id, escalationLevel: nextLevel } as Prisma.InputJsonValue,
+            },
+          } as any);
+          incidents += 1;
+        }
+      }
+      escalated += 1;
+    }
+
+    if (escalated > 0) {
+      this.logger.log(`SLA escalation: ${escalated} ticket, ${incidents} incident`);
+    }
+    return { escalated, incidents };
+  }
+
+  /**
+   * Cek penggunaan tenant terhadap batas paket. Buat PlatformIncident
+   * saat penggunaan mendekati atau melebihi kuota (>= 90%).
+   */
+  @Cron(CronExpression.EVERY_HOUR, { name: 'quota-warning-scan' })
+  async checkQuotaWarnings(): Promise<{ warnings: number }> {
+    const subs = await this.prisma.tenantSubscription.findMany({
+      where: { status: 'ACTIVE' },
+      include: {
+        tenant: { select: { id: true, name: true, status: true } },
+        plan: { select: { code: true, name: true, maxEmployees: true, maxStorageMb: true } },
+      },
+    });
+
+    let warnings = 0;
+    const now = new Date();
+
+    for (const sub of subs) {
+      const plan = sub.plan;
+      const maxEmployees = plan.maxEmployees ?? 0;
+      const maxStorage = plan.maxStorageMb ?? 0;
+      if (maxEmployees <= 0 && maxStorage <= 0) continue;
+
+      const usage = await this.prisma.tenantUsageSnapshot.findFirst({
+        where: { tenantId: sub.tenantId },
+        orderBy: { date: 'desc' },
+      });
+      if (!usage) continue;
+
+      const empRatio = maxEmployees > 0 ? usage.activeEmployees / maxEmployees : 0;
+      const storageRatio = maxStorage > 0 ? usage.storageMb / maxStorage : 0;
+      const ratio = Math.max(empRatio, storageRatio);
+
+      if (ratio < QUOTA_WARN_RATIO) continue;
+
+      const existing = await this.prisma.platformIncident.findFirst({
+        where: {
+          tenantId: sub.tenantId,
+          type: 'BILLING',
+          status: 'OPEN',
+          title: { contains: `Peringatan kuota paket: ${sub.tenant.name}` },
+        },
+      } as any);
+      if (existing) continue;
+
+      await this.prisma.platformIncident.create({
+        data: {
+          type: 'BILLING',
+          severity: ratio >= 1 ? 'HIGH' : 'MEDIUM',
+          status: 'OPEN',
+          title: `Peringatan kuota paket: ${sub.tenant.name}`,
+          description: `Penggunaan telah mencapai ${Math.round(ratio * 100)}% dari batas paket ${plan.code} (karyawan: ${usage.activeEmployees}/${maxEmployees ?? '∞'}, storage: ${usage.storageMb}/${maxStorage ?? '∞'} MB).`,
+          tenantId: sub.tenantId,
+          metadata: { usageCheck: true, ratio, activeEmployees: usage.activeEmployees, storageMb: usage.storageMb } as Prisma.InputJsonValue,
+          detectedAt: now,
+        },
+      } as any);
+      warnings += 1;
+    }
+
+    if (warnings > 0) {
+      this.logger.log(`Quota warnings: ${warnings}`);
+    }
+    return { warnings };
+  }
+
+  private async getActivePlatformAdmin() {
+    return this.prisma.user.findFirst({
+      where: { isPlatformAdmin: true, status: 'ACTIVE', deletedAt: null },
+      select: { id: true, fullName: true, email: true, tenantId: true },
     });
   }
 

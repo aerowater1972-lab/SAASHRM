@@ -5687,17 +5687,20 @@ model SupportTicket {
   createdById     String?
   resolution      String?
   slaDueAt        DateTime?
-    firstResponseAt DateTime?
-    resolvedAt      DateTime?
-    createdAt       DateTime  @default(now())
-    updatedAt       DateTime  @updatedAt
+  escalationLevel Int       @default(0)
+  slaBreachedAt   DateTime?
+  firstResponseAt DateTime?
+  resolvedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-    notes SupportTicketNote[]
+  notes SupportTicketNote[]
 
-    @@index([tenantId, status])
-    @@index([status, priority])
-    @@index([assignedToId, status])
-  }
+  @@index([tenantId, status])
+  @@index([status, priority])
+  @@index([assignedToId, status])
+  @@index([slaDueAt, status])
+}
 
   model SupportTicketNote {
     id          String   @id @default(uuid())

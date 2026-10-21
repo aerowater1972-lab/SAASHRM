@@ -162,6 +162,22 @@ export class PlatformController {
     return this.supportService.addNote(id, dto, actorId);
   }
 
+  // ---------- SLA ESCALATION & QUOTA ----------
+
+  @Post('support/escalate')
+  @Permissions('platform:support:update')
+  @ApiOperation({ summary: 'Jalankan escasi SLA tiket yang terlampaui sekarang' })
+  async escalateSla() {
+    return this.supportService.escalateSlaBreaches();
+  }
+
+  @Get('quota-warnings')
+  @Permissions('platform:health:read')
+  @ApiOperation({ summary: 'Cek peringatan kuota paket tenant (usage vs limit)' })
+  quotaWarnings() {
+    return this.supportService.checkQuotaWarnings();
+  }
+
   // ---------- AUDIT ENTRIES (TAMPER-EVIDENT) ----------
 
   @Get('audit/entries')
