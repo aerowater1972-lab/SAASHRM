@@ -6,6 +6,7 @@ import {
   Post,
   Put,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -137,7 +138,7 @@ export class PlatformController {
   @Permissions('platform:support:create')
   @ApiOperation({ summary: 'Buat support ticket untuk tenant' })
   createTicket(@Body() dto: CreateTicketDto, @CurrentUser('sub') actorId: string) {
-    return this.supportService.create(dto, actorId);
+    return this.supportService.create(dto, actorId, dto.tenantId);
   }
 
   @Put('support/tickets/:id')
@@ -204,6 +205,27 @@ export class PlatformController {
   @ApiOperation({ summary: 'Verifikasi integritas hash chain entri audit platform' })
   async verifyAudit() {
     return this.auditService.verifyChain();
+  }
+
+  @Get('audit/export')
+  @Permissions('platform:access-log:read')
+  @ApiOperation({ summary: 'Export entri audit platform ke CSV' })
+  async auditExport(@Res() res: any) {
+    const { data } = await this.auditService.list({ page: 1, limit: 100000 });
+    const header = ['sequence','createdAt','actorId','actorEmail','tenantId','action','resource','resourceId','hash','previousHash'];
+    const esc = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [header.join(',')];
+    for (const e of data) {
+      lines.push([
+        e.sequence, e.createdAt, e.actorId, e.actorEmail, e.tenantId,
+        e.action, e.resource, e.resourceId, e.hash, e.previousHash,
+      ].map(esc).join(','));
+    }
+    res.set({
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="platform-audit.csv"',
+    });
+    res.send(lines.join('\n'));
   }
 
   @Get('features/demo')

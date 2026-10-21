@@ -94,12 +94,16 @@ export class PlatformSupportService {
     return { ...ticket, tenant, assignee };
   }
 
-  async create(dto: CreateTicketDto, actorId: string) {
+  async create(dto: CreateTicketDto, actorId: string, tenantId?: string) {
+    const effectiveTenantId = dto.tenantId ?? tenantId;
+    if (!effectiveTenantId) {
+      throw new BadRequestException('tenantId wajib diisi');
+    }
     const tenant = await this.prisma.tenant.findUnique({
-      where: { id: dto.tenantId },
+      where: { id: effectiveTenantId },
       select: { id: true, name: true },
     });
-    if (!tenant) throw new NotFoundException(`Tenant ${dto.tenantId} not found`);
+    if (!tenant) throw new NotFoundException(`Tenant ${effectiveTenantId} not found`);
     if (dto.assignedToId) await this.assertPlatformUser(dto.assignedToId);
 
     const priority = dto.priority ?? 'NORMAL';
@@ -109,7 +113,7 @@ export class PlatformSupportService {
     return this.prisma.supportTicket.create({
       data: {
         number,
-        tenantId: dto.tenantId,
+        tenantId: effectiveTenantId,
         subject: dto.subject.trim(),
         description: dto.description,
         category: dto.category,

@@ -13,6 +13,7 @@ import { FeatureFlagController } from './controllers/feature-flag.controller';
 import { IntegrationController } from './controllers/integration.controller';
 import { UserManagementController } from './controllers/user-management.controller';
 import { PlatformController } from './controllers/platform.controller';
+import { CustomerPortalController } from './controllers/customer-portal.controller';
 import { BulkImportController } from './controllers/bulk-import.controller';
 
 import { TenantService } from './services/tenant.service';
@@ -48,6 +49,7 @@ import { IntegrationsModule } from '@modules/integrations/integrations.module';
     IntegrationController,
     UserManagementController,
     PlatformController,
+    CustomerPortalController,
     BulkImportController,
   ],
   providers: [

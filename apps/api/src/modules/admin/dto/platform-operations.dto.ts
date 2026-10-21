@@ -61,9 +61,10 @@ export class UpdateIncidentDto {
 }
 
 export class CreateTicketDto {
-  @ApiProperty()
+  @ApiPropertyOptional()
+  @IsOptional()
   @IsString()
-  tenantId!: string;
+  tenantId?: string;
 
   @ApiProperty()
   @IsString()
