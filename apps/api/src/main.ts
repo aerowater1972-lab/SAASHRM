@@ -13,7 +13,7 @@ import { tenantRateLimit } from './common/middleware/tenant-rate-limit.middlewar
 
 async function bootstrap() {
   initSentry();
-  initOtel();
+  await initOtel();
 
   const logger = new Logger('Bootstrap');
   // rawBody: keep the exact bytes for Slack signature verification (v0:ts:body HMAC)
@@ -33,6 +33,8 @@ async function bootstrap() {
   app.use(compression());
   app.use(cookieParser());
   app.use(tenantRateLimit);
+
+  app.enableShutdownHooks();
 
   const rawOrigin = configService.get<string>('CORS_ORIGIN', 'http://localhost:3001');
   const origins = rawOrigin

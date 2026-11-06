@@ -10,8 +10,12 @@ import {
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { PaymentWebhookService } from '../services/payment-webhook.service';
 import { PaymentWebhookDto, PaymentProvider } from '../dto/payment-webhook.dto';
+import { Public } from '@common/decorators/public.decorator';
+import { SkipCsrf } from '@common/decorators/skip-csrf.decorator';
 
 @ApiTags('Payment Webhook')
+@Public()
+@SkipCsrf()
 @Controller('admin/platform/billing/webhook/:provider')
 export class PaymentWebhookController {
   constructor(private readonly webhook: PaymentWebhookService) {}

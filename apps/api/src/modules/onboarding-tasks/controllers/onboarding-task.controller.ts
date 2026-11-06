@@ -1,11 +1,14 @@
 import { Controller, Get, Post, Body, Patch, Param, Delete, Query, ParseUUIDPipe } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
+import { TenantId } from '@common/decorators/tenant.decorator';
 import { PrismaService } from '@common/prisma/prisma.service';
 import { OnboardingTaskStatus } from '@prisma/client';
 import { OnboardingTaskService } from '../services/onboarding-task.service';
 import { CreateOnboardingTaskDto, UpdateOnboardingTaskDto, CompleteOnboardingTaskDto } from '../dto/create-onboarding-task.dto';
+import { Permissions } from '@common/decorators/permissions.decorator';
 
 @ApiTags('Onboarding Tasks')
+@Permissions('recruitment:onboarding:read', 'recruitment:onboarding:create', 'recruitment:onboarding:update', 'recruitment:onboarding:complete', 'ess:onboarding:read', 'ess:onboarding:complete')
 @Controller('onboarding-tasks')
 export class OnboardingTaskController {
   constructor(
@@ -16,7 +19,7 @@ export class OnboardingTaskController {
   @Get()
   @ApiOperation({ summary: 'List onboarding tasks (filter by employee & status)' })
   async findAll(
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Query('employeeId') employeeId?: string,
     @Query('status') status?: OnboardingTaskStatus,
     @Query('page') page = 1,
@@ -30,7 +33,7 @@ export class OnboardingTaskController {
   @ApiOperation({ summary: 'Get onboarding tasks for a specific employee' })
   @ApiParam({ name: 'employeeId', type: String })
   async findByEmployee(
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Param('employeeId', ParseUUIDPipe) employeeId: string
   ) {
     return this.service.getByEmployee(tenantId, employeeId);
@@ -39,7 +42,7 @@ export class OnboardingTaskController {
   @Get('employee/:employeeId/completion-rate')
   @ApiOperation({ summary: 'Get completion rate for employee onboarding' })
   async getCompletionRate(
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Param('employeeId', ParseUUIDPipe) employeeId: string
   ) {
     return this.service.getByEmployeeWithCompletionRate(tenantId, employeeId);
@@ -48,7 +51,7 @@ export class OnboardingTaskController {
   @Post('employee/:employeeId')
   @ApiOperation({ summary: 'Create onboarding task' })
   async create(
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
     @Body() dto: CreateOnboardingTaskDto
   ) {
@@ -58,7 +61,7 @@ export class OnboardingTaskController {
   @Post('employee/:employeeId/bulk')
   @ApiOperation({ summary: 'Bulk create onboarding tasks' })
   async bulkCreate(
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
     @Body() dto: { tasks: CreateOnboardingTaskDto[] }
   ) {
@@ -68,7 +71,7 @@ export class OnboardingTaskController {
   @Patch(':id')
   @ApiOperation({ summary: 'Update onboarding task' })
   async update(
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateOnboardingTaskDto
   ) {
@@ -78,7 +81,7 @@ export class OnboardingTaskController {
   @Patch(':id/complete')
   @ApiOperation({ summary: 'Mark task as completed' })
   async complete(
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CompleteOnboardingTaskDto
   ) {
@@ -88,7 +91,7 @@ export class OnboardingTaskController {
   @Delete(':id')
   @ApiOperation({ summary: 'Delete onboarding task' })
   async remove(
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Param('id', ParseUUIDPipe) id: string
   ) {
     return this.service.delete(tenantId, id);

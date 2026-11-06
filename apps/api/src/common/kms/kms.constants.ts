@@ -1,0 +1,1 @@
+export const KMS_KEY_ID = 'arn:aws:kms:ap-southeast-1:123456789012:key/abcd1234-5678-efgh-90ij-klmnopqrstuv';

@@ -174,7 +174,19 @@ export class ExpenseController {
   }
 
   @Post('files/upload')
-  @UseInterceptors(FileInterceptor('file'))
+  @Permissions('expense-claims:create', 'expense-claims:update')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 5 * 1024 * 1024 },
+      fileFilter: (_req, file, cb) => {
+        const allowed = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+        if (!allowed.includes(file.mimetype)) {
+          return cb(new Error('Unsupported file type'), false);
+        }
+        cb(null, true);
+      },
+    }),
+  )
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload a file and get a public URL' })
   async uploadFile(

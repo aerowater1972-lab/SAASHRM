@@ -62,8 +62,7 @@ export class AssetService {
   }
 
   private async generateUniqueQrToken(): Promise<string> {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const crypto = require('crypto');
+    const crypto = await import('crypto');
     for (let i = 0; i < 5; i++) {
       const token = crypto.randomBytes(9).toString('base64url');
       const clash = await this.prisma.asset.findFirst({ where: { qrToken: token }, select: { id: true } });
@@ -80,8 +79,7 @@ export class AssetService {
       token = await this.generateUniqueQrToken();
       await this.prisma.asset.update({ where: { id }, data: { qrToken: token } });
     }
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const QRCode = require('qrcode');
+    const QRCode = await import('qrcode');
     const url = `${verifyBaseUrl.replace(/\/$/, '')}/asset/verify/${token}`;
     const png: Buffer = await QRCode.toBuffer(url, { type: 'png', width: 320, margin: 2 });
     return {

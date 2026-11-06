@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect } from 'react';
-import { prefetchFaceModels } from '@/lib/utils/face-embedding';
 
 /**
  * PWA bootstrap: registers the service worker, relays Background Sync
@@ -12,7 +11,9 @@ export function PwaRegister() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    if ('serviceWorker' in navigator) {
+    // Dev must not register the SW: its stale-while-revalidate cache serves
+    // outdated /_next/static chunks after code changes.
+    if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => undefined);
 
       const onMessage = (event: MessageEvent) => {
@@ -45,7 +46,8 @@ export function PwaRegister() {
         }).connection;
         if (conn?.saveData) return;
         if (conn?.type && conn.type !== 'wifi' && conn.type !== 'ethernet' && conn.type !== 'unknown') return;
-        void prefetchFaceModels();
+        // Lazy: keeps tfjs/face-api out of the initial app bundle.
+        void import('@/lib/utils/face-embedding').then((m) => m.prefetchFaceModels());
       } catch {
         /* best-effort only */
       }

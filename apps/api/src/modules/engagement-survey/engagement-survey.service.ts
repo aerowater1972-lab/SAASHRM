@@ -342,7 +342,7 @@ export class EngagementSurveyService {
         dept.questions = survey.questions.map(q => {
           const qResponses = responses.filter(r => r.questionId === q.id && deptRespondentIds.has(r.employeeId || ''));
           const deptThresholdMet = dept.respondentCount >= minThreshold;
-          let stats: any = { count: qResponses.length, respondentCount: dept.respondentCount, thresholdMet: deptThresholdMet };
+          const stats: any = { count: qResponses.length, respondentCount: dept.respondentCount, thresholdMet: deptThresholdMet };
           if (deptThresholdMet) this.computeQuestionStats(q, qResponses, stats);
           return { ...q, stats };
         });
@@ -357,7 +357,7 @@ export class EngagementSurveyService {
         ? new Set(qResponses.map(r => r.respondentId).filter(Boolean)).size
         : new Set(qResponses.map(r => r.employeeId).filter(Boolean)).size;
       const thresholdMet = respondentCount >= minThreshold;
-      let stats: any = { count: qResponses.length, respondentCount, thresholdMet };
+      const stats: any = { count: qResponses.length, respondentCount, thresholdMet };
       if (thresholdMet) this.computeQuestionStats(q, qResponses, stats);
       return { ...q, stats };
     });

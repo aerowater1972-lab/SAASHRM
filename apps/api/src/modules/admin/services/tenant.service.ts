@@ -14,7 +14,7 @@ import { BillingService } from '@modules/billing/services/billing.service';
 import { MailService } from '@modules/integrations/services/mail.service';
 import { invalidateAccessCache } from '@common/guards/tenant-access.guard';
 import { CreateTenantDto } from '../dto/create-tenant.dto';
-import { UpdateTenantDto } from '../dto/update-tenant.dto';
+import { UpdateTenantDto, BulkUpdateTenantDto } from '../dto/update-tenant.dto';
 import { CreateEntityDto } from '../dto/create-entity.dto';
 
 const DEFAULT_LEAVE_TYPES = [
@@ -449,6 +449,48 @@ export class TenantService {
     };
     walk(id, 1);
     return result;
+  }
+
+  async bulkChangeTenant(dto: BulkUpdateTenantDto) {
+    const { tenantIds, status, package: packageName, parentTenantId } = dto;
+
+    if (!tenantIds || tenantIds.length === 0) {
+      throw new BadRequestException('Tenant IDs are required');
+    }
+
+    const validStatuses = ['ACTIVE', 'SUSPENDED', 'TRIAL', 'EXPIRED'];
+    if (status && !validStatuses.includes(status)) {
+      throw new BadRequestException(`Invalid status. Must be one of: ${validStatuses.join(', ')}`);
+    }
+
+    const existingTenants = await this.prisma.tenant.findMany({
+      where: { id: { in: tenantIds } },
+      select: { id: true, status: true, package: true, parentTenantId: true },
+    });
+
+    if (existingTenants.length !== tenantIds.length) {
+      const existingIds = existingTenants.map((t) => t.id);
+      const missingIds = tenantIds.filter((id) => !existingIds.includes(id));
+      throw new NotFoundException(`Tenants not found: ${missingIds.join(', ')}`);
+    }
+
+    const updatePromises = existingTenants.map((tenant) =>
+      this.prisma.tenant.update({
+        where: { id: tenant.id },
+        data: {
+          status,
+          ...(packageName && { package: packageName }),
+          ...(parentTenantId !== undefined && { parentTenantId }),
+        },
+      }),
+    );
+
+    await Promise.all(updatePromises);
+
+    return {
+      success: true,
+      updatedCount: existingTenants.length,
+    };
   }
 
   async createEntity(tenantId: string, dto: CreateEntityDto) {

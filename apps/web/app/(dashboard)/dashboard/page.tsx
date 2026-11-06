@@ -125,7 +125,7 @@ export default function DashboardPage() {
           <h2 className="text-sm font-semibold mb-3">Saldo Cuti</h2>
           <div className="flex gap-3 flex-wrap">
             {data.leaveBalances.map((b: any) => (
-              <Card key={b.leaveType} className="min-w-[120px]">
+              <Card key={b.leaveType?.id ?? b.leaveType?.code} className="min-w-[120px]">
                 <CardContent className="p-4 text-center">
                 <p className="text-2xl font-bold">{b.available}/{b.totalEntitled}</p>
                    <p className="text-xs text-muted-foreground">{b.leaveType?.name ?? b.leaveType}</p>

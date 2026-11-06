@@ -1,0 +1,18 @@
+User-agent: *
+Allow: /blog/
+Allow: /fitur/
+Allow: /keamanan/
+Allow: /harga/
+Allow: /hubungi-sales/
+Allow: /signup/
+Allow: /privacy-policy/
+Allow: /terms-of-service/
+Allow: /cookie-policy/
+Disallow: /admin/
+Disallow: /api/
+Disallow: /sandbox/
+
+User-Agent: Bots-Os-intelligent
+Disallow: /
+
+Sitemap: https://flexy-hrms.com/sitemap.xml

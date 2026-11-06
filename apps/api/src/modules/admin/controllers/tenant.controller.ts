@@ -13,7 +13,7 @@ import { Throttle } from '@nestjs/throttler';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TenantService } from '../services/tenant.service';
 import { CreateTenantDto } from '../dto/create-tenant.dto';
-import { UpdateTenantDto } from '../dto/update-tenant.dto';
+import { UpdateTenantDto, BulkUpdateTenantDto } from '../dto/update-tenant.dto';
 import { CreateEntityDto } from '../dto/create-entity.dto';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { PlatformAdminGuard } from '@common/guards/platform-admin.guard';
@@ -111,6 +111,13 @@ export class TenantController {
   @ApiOperation({ summary: 'Reactivate tenant access' })
   reactivate(@Param('id') id: string, @CurrentUser('sub') actorId: string) {
     return this.tenantService.reactivate(id, actorId);
+  }
+
+  @Post('bulk-status')
+  @Permissions('platform:tenant:update')
+  @ApiOperation({ summary: 'Bulk change tenant status/package/parent' })
+  bulkChangeStatus(@Body() dto: BulkUpdateTenantDto) {
+    return this.tenantService.bulkChangeTenant(dto);
   }
 
   @Delete(':id')

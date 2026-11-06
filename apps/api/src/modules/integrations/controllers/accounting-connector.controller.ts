@@ -11,9 +11,12 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiParam, ApiQuery } from '@nestjs/swagger';
+import { TenantId } from '@common/decorators/tenant.decorator';
 import { AccountingConnectorService } from '../services/accounting-connector.service';
+import { Permissions } from '@common/decorators/permissions.decorator';
 
 @ApiTags('Integrations - Accounting Connectors')
+@Permissions('admin:integration:read', 'admin:integration:create', 'admin:integration:update', 'admin:integration:delete')
 @Controller('integrations/accounting')
 export class AccountingConnectorController {
   constructor(private readonly connectorService: AccountingConnectorService) {}
@@ -22,7 +25,7 @@ export class AccountingConnectorController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create new accounting connector' })
   async createConnector(
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Body() data: {
       name: string;
       type: 'JURNAL' | 'XERO' | 'ACCURATE' | 'QUICKBOOKS' | 'CUSTOM';
@@ -39,7 +42,7 @@ export class AccountingConnectorController {
   @Get()
   @ApiOperation({ summary: 'List all accounting connectors for tenant' })
   @ApiQuery({ name: 'tenantId', required: true })
-  async getConnectors(@Query('tenantId') tenantId: string) {
+  async getConnectors(@TenantId() tenantId: string) {
     return this.connectorService.getConnectors(tenantId);
   }
 
@@ -49,7 +52,7 @@ export class AccountingConnectorController {
   @ApiQuery({ name: 'tenantId', required: true })
   async getConnector(
     @Param('id') id: string,
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
   ) {
     return this.connectorService.getConnector(tenantId, id);
   }
@@ -60,7 +63,7 @@ export class AccountingConnectorController {
   @ApiQuery({ name: 'tenantId', required: true })
   async updateConnector(
     @Param('id') id: string,
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Body() data: {
       name?: string;
       credentials?: any;
@@ -81,7 +84,7 @@ export class AccountingConnectorController {
   @ApiQuery({ name: 'tenantId', required: true })
   async deleteConnector(
     @Param('id') id: string,
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
   ) {
     return this.connectorService.deleteConnector(tenantId, id);
   }
@@ -93,7 +96,7 @@ export class AccountingConnectorController {
   @ApiQuery({ name: 'payrollRunId', required: true })
   async syncPayroll(
     @Param('id') id: string,
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Query('payrollRunId') payrollRunId: string,
   ) {
     return this.connectorService.syncPayrollRun(tenantId, id, payrollRunId);
@@ -105,7 +108,7 @@ export class AccountingConnectorController {
   @ApiQuery({ name: 'tenantId', required: true })
   async syncExpense(
     @Param('id') id: string,
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Body() data: { expenseClaimIds: string[] },
   ) {
     return this.connectorService.syncExpenseClaims(tenantId, id, data.expenseClaimIds);
@@ -117,7 +120,7 @@ export class AccountingConnectorController {
   @ApiQuery({ name: 'tenantId', required: true })
   async healthCheck(
     @Param('id') id: string,
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
   ) {
     return this.connectorService.healthCheck(tenantId, id);
   }
@@ -132,7 +135,7 @@ export class AccountingConnectorController {
   @ApiQuery({ name: 'status', required: false })
   async getSyncLogs(
     @Param('id') id: string,
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
     @Query('syncType') syncType?: string,

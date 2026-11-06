@@ -82,7 +82,7 @@ export class FlipService {
     };
 
     if (this.mode === 'DRY_RUN') {
-      this.logger.log(`[FLIP-DRYRUN] ${bankCode} ${payload.account_number} Rp${payload.amount}`);
+      this.logger.log(`[FLIP-DRYRUN] ${bankCode} ****${payload.account_number.slice(-4)} Rp${payload.amount}`);
       return (this.prisma as any).flipDisbursement.create({
         data: {
           tenantId, payrollRunId: payrollRunId ?? null, flipId: null, idempotencyKey,

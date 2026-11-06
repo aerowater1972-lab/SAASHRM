@@ -40,7 +40,7 @@ describe('BankTransferController', () => {
   });
 
   it('getSupportedBanks returns list of banks', async () => {
-    const result = await controller.getSupportedBanks();
+    const result = await controller.getSupportedBanks('default-tenant');
     expect(mockFormatter.getSupportedBanks).toHaveBeenCalled();
     expect(result).toEqual([]);
   });
@@ -49,7 +49,7 @@ describe('BankTransferController', () => {
     const records = [
       { employeeName: 'Test', bankCode: 'BCA' as BankCode, bankAccountNumber: '123', bankAccountName: 'Test', amount: 1000, reference: 'REF1', description: 'Test' },
     ];
-    const result = await controller.validateRecords(records);
+    const result = await controller.validateRecords('default-tenant', records);
     expect(result).toHaveProperty('total');
     expect(result).toHaveProperty('valid');
     expect(result).toHaveProperty('invalid');

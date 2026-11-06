@@ -21,6 +21,7 @@ import {
   InvoiceItemDto,
   UpdateInvoiceDto,
   UpdatePlanDto,
+  BulkUpdateSubscriptionStatusDto,
 } from '../dto/billing.dto';
 
 /** Masa tenggang (hari) sebelum tenant menunggak dibekukan otomatis. */
@@ -99,6 +100,48 @@ export class BillingService {
       include: { tenant: true, plan: true },
       orderBy: { updatedAt: 'desc' },
     });
+  }
+async bulkChangeSubscriptionStatus(dto: BulkUpdateSubscriptionStatusDto) {
+    const { subscriptionIds, status } = dto;
+
+    // Validate that subscriptionIds is not empty
+    if (!subscriptionIds || subscriptionIds.length === 0) {
+      throw new BadRequestException('Subscription IDs are required');
+    }
+
+    // Validate status is one of the allowed values
+    const validStatuses = ['ACTIVE', 'SUSPENDED', 'CANCELLED', 'PAST_DUE'];
+    if (!validStatuses.includes(status)) {
+      throw new BadRequestException(`Invalid status. Must be one of: ${validStatuses.join(', ')}`);
+    }
+
+    // Check if all subscriptions exist
+    const existingSubscriptions = await this.prisma.tenantSubscription.findMany({
+      where: { id: { in: subscriptionIds } },
+      select: { id: true, status: true, tenantId: true },
+    });
+
+    if (existingSubscriptions.length !== subscriptionIds.length) {
+      const existingIds = existingSubscriptions.map((s) => s.id);
+      const missingIds = subscriptionIds.filter((id) => !existingIds.includes(id));
+      throw new NotFoundException(`Subscriptions not found: ${missingIds.join(', ')}`);
+    }
+
+    // Batch update all subscriptions
+    const updatePromises = existingSubscriptions.map((subscription) =>
+      this.prisma.tenantSubscription.update({
+        where: { id: subscription.id },
+        data: { status },
+      }),
+    );
+
+    await Promise.all(updatePromises);
+
+    return {
+      success: true,
+      updatedCount: existingSubscriptions.length,
+      status,
+    };
   }
 
   async getSubscriptionByTenant(tenantId: string) {

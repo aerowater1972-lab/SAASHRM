@@ -79,7 +79,7 @@ export class PgJobQueueService {
 
   async processAll(queue: string): Promise<void> {
     let processed = 0;
-    let hasMore = true;
+    const hasMore = true;
     while (hasMore) {
       const job = await this.prisma.jobQueue.findFirst({
         where: {

@@ -53,7 +53,9 @@ export class AuthController {
   private setCsrfCookie(res: Response, csrfToken: string) {
     const isProd = this.configService.get<string>('NODE_ENV') === 'production';
     res.cookie('csrf_token', csrfToken, {
-      httpOnly: true,
+      // Must be readable by the browser client so it can echo the token in the
+      // `x-csrf-token` header (double-submit cookie pattern). Not a credential.
+      httpOnly: false,
       secure: isProd,
       sameSite: 'lax',
       path: '/',

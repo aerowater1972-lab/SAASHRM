@@ -89,7 +89,7 @@ export class GoogleWorkspaceService {
           });
         }
         if (res.ok) {
-          res.status === 200 ? updated++ : created++;
+          if (res.status === 200) { updated++; } else { created++; }
         } else {
           const detail = await res.text().catch(() => '');
           failed.push({ email: emp.email, status: res.status, error: detail.slice(0, 300) });

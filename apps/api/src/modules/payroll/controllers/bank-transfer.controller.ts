@@ -6,7 +6,11 @@ import { RunService } from '../services/run.service';
 import { Employee } from '@prisma/client';
 import { format } from 'date-fns';
 
+import { Permissions } from '@common/decorators/permissions.decorator';
+import { TenantId } from '@common/decorators/tenant.decorator';
+
 @ApiTags('Payroll - Bank Transfer')
+@Permissions('payroll:bank-transfer:read', 'payroll:bank-transfer:export', 'payroll:run:read', 'payroll:run:process')
 @Controller('payroll/bank-transfer')
 export class BankTransferController {
   constructor(
@@ -16,7 +20,7 @@ export class BankTransferController {
 
   @Get('banks')
   @ApiOperation({ summary: 'Get list of supported banks for transfer' })
-  getSupportedBanks() {
+  getSupportedBanks(@TenantId() tenantId: string) {
     return this.formatter.getSupportedBanks();
   }
 
@@ -24,6 +28,7 @@ export class BankTransferController {
   @ApiOperation({ summary: 'Preview transfer file for a specific bank' })
   @ApiParam({ name: 'bankCode', enum: ['BCA', 'BRI', 'MANDIRI', 'BNI', 'PERMATA', 'CIMB'] })
   async previewTransfer(
+    @TenantId() tenantId: string,
     @Param('bankCode') bankCode: BankCode,
     @Body() records: BankTransferRecord[],
     @Query('companyName') companyName: string,
@@ -70,6 +75,7 @@ export class BankTransferController {
   @ApiOperation({ summary: 'Generate and download transfer file' })
   @ApiParam({ name: 'bankCode', enum: ['BCA', 'BRI', 'MANDIRI', 'BNI', 'PERMATA', 'CIMB'] })
   async generateTransfer(
+    @TenantId() tenantId: string,
     @Param('bankCode') bankCode: BankCode,
     @Body() records: BankTransferRecord[],
     @Query('companyName') companyName: string,
@@ -115,6 +121,7 @@ export class BankTransferController {
   @ApiParam({ name: 'payrollRunId', description: 'Payroll Run ID' })
   @ApiParam({ name: 'bankCode', enum: ['BCA', 'BRI', 'MANDIRI', 'BNI', 'PERMATA', 'CIMB'] })
   async generateFromPayroll(
+    @TenantId() tenantId: string,
     @Param('payrollRunId') payrollRunId: string,
     @Param('bankCode') bankCode: BankCode,
     @Query('companyName') companyName: string,
@@ -180,7 +187,10 @@ export class BankTransferController {
 
   @Post('validate')
   @ApiOperation({ summary: 'Validate transfer records without generating file' })
-  validateRecords(@Body() records: BankTransferRecord[]) {
+  validateRecords(
+    @TenantId() tenantId: string,
+    @Body() records: BankTransferRecord[],
+  ) {
     const results = records.map((record, index) => {
       const validation = this.formatter.validateRecord(record);
       return {

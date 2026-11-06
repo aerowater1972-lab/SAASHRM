@@ -32,6 +32,39 @@ function setTokens(accessToken: string, refreshToken: string) {
   memoryRefreshToken = refreshToken;
 }
 
+/**
+ * Read a non-HttpOnly cookie (used for the double-submit CSRF token).
+ */
+export function readCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${encodeURIComponent(name)}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+/**
+ * CSRF token is delivered both in the login response and in the `csrf_token`
+ * cookie. Mutation requests must echo it via `x-csrf-token`.
+ */
+export async function ensureCsrfToken(): Promise<string | null> {
+  const existing = readCookie('csrf_token');
+  if (existing) return existing;
+  try {
+    const res = await fetch(`${API_BASE}/admin/auth/csrf-token`, {
+      method: 'GET',
+      credentials: 'include',
+    });
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => ({}));
+    return data?.csrfToken ?? readCookie('csrf_token');
+  } catch {
+    return null;
+  }
+}
+
+function isMutating(method: string): boolean {
+  return ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method.toUpperCase());
+}
+
 export interface LoginResult {
   accessToken: string;
   refreshToken: string;
@@ -55,12 +88,15 @@ export const api = {
   },
 
   async logout(token: string | null): Promise<void> {
+    const csrf = await ensureCsrfToken();
     await fetch(`${API_BASE}/admin/auth/logout`, {
       method: 'POST',
       credentials: 'include',
-      headers: token
-        ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
-        : { 'Content-Type': 'application/json' },
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        'Content-Type': 'application/json',
+        ...(csrf ? { 'x-csrf-token': csrf } : {}),
+      },
       body: JSON.stringify({}),
     }).catch(() => undefined);
   },
@@ -192,6 +228,11 @@ async function request<T>(
   if (opts.body !== undefined && !(opts.body instanceof FormData)) {
     headers['Content-Type'] = 'application/json';
   }
+  // Double-submit CSRF token required for all mutating requests in production.
+  if (isMutating(method)) {
+    const csrf = await ensureCsrfToken();
+    if (csrf) headers['x-csrf-token'] = csrf;
+  }
 
   const doFetch = () => fetch(url, {
     method,
@@ -206,6 +247,11 @@ async function request<T>(
     const newToken = await refreshAccessToken();
     if (newToken) {
       headers['Authorization'] = `Bearer ${newToken}`;
+      // Refresh rotates the CSRF cookie; re-read before the retry.
+      if (isMutating(method)) {
+        const csrf = await ensureCsrfToken();
+        if (csrf) headers['x-csrf-token'] = csrf;
+      }
       res = await doFetch();
     }
     if (res.status === 401) {

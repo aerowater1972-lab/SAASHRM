@@ -4,7 +4,9 @@ import {
   BadRequestException,
   ForbiddenException,
 } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '@common/prisma/prisma.service';
+import { NotificationService } from '@modules/shared/notification/notification.service';
 
 /**
  * Hubungan industrial kolektif (UU 13/2003, UU 2/2004 PPHI):
@@ -27,7 +29,10 @@ export const GRIEVANCE_CATEGORIES = ['UPAH', 'JADWAL', 'KEKERASAN', 'DISKRIMINAS
 
 @Injectable()
 export class CollectiveRelationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notification: NotificationService,
+  ) {}
 
   private get db(): any {
     return this.prisma as any;
@@ -189,5 +194,62 @@ export class CollectiveRelationsService {
       where: { tenantId },
       orderBy: { sessionDate: 'desc' },
     });
+  }
+
+  /**
+   * P1: LKS Bipartite compliance checker (UU 13/2003 Pasal 106)
+   * LKS Bipartite wajib diselenggarakan minimal 1x setiap 6 bulan.
+   * Dijalankan setiap hari pukul 05:00 untuk memeriksa tenant yang
+   * belum mengadakan bipartite dalam 6 bulan terakhir.
+   */
+  @Cron('0 5 * * *')
+  async checkBipartiteCompliance(): Promise<{ checked: number; alerts: number }> {
+    let checked = 0;
+    let alerts = 0;
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+
+    const tenants = await this.prisma.tenant.findMany({ select: { id: true } });
+
+    for (const tenant of tenants) {
+      checked++;
+      const lastSession = await this.db.bipartiteSession.findFirst({
+        where: {
+          tenantId: tenant.id,
+          status: { in: ['HELD', 'FOLLOW_UP', 'CLOSED'] },
+          sessionDate: { gte: sixMonthsAgo },
+        },
+        orderBy: { sessionDate: 'desc' },
+      });
+
+      if (!lastSession) {
+        // Alert HR Admin dan Platform Support
+        const admins = await this.prisma.user.findMany({
+          where: {
+            tenantId: tenant.id,
+            status: 'ACTIVE',
+            deletedAt: null,
+            userRoles: { some: { role: { name: { in: ['HR Admin', 'System Administrator', 'Platform Support Admin'] } } } },
+          },
+          select: { id: true, employeeId: true },
+        });
+
+        for (const admin of admins) {
+          if (admin.employeeId) {
+            await this.notification.send({
+              tenantId: tenant.id,
+              employeeId: admin.employeeId,
+              templateKey: 'bipartite.compliance',
+              title: 'LKS Bipartite Overdue (> 6 bulan)',
+              body: `Tenant belum mengadakan LKS Bipartite minimal 6 bulan (UU 13/2003 Pasal 106). Jadwalkan segera.`,
+              link: '/admin/employee-relations/bipartite',
+            });
+          }
+        }
+        alerts++;
+      }
+    }
+
+    return { checked, alerts };
   }
 }

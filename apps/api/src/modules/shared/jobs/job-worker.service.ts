@@ -29,6 +29,11 @@ export class JobWorkerService implements OnModuleInit, OnModuleDestroy {
       return;
     }
     this.polling = true;
+    // Recover stale PROCESSING jobs (crashed worker).
+    await this.prisma.jobQueue.updateMany({
+      where: { status: JobStatus.PROCESSING, processedAt: { lt: new Date(Date.now() - 5 * 60 * 1000) } },
+      data: { status: JobStatus.PENDING },
+    });
     this.logger.log(`Job worker started (polling every ${this.intervalMs}ms, queues: ${this.queues.join(', ')})`);
     await this.poll();
   }
@@ -47,8 +52,7 @@ export class JobWorkerService implements OnModuleInit, OnModuleDestroy {
 
     for (const queue of this.queues) {
       let processed = 0;
-      let hasMore = true;
-      while (hasMore) {
+      while (true) {
         const job = await this.prisma.jobQueue.findFirst({
           where: {
             queue,
@@ -59,6 +63,13 @@ export class JobWorkerService implements OnModuleInit, OnModuleDestroy {
         });
 
         if (!job) break;
+
+        // Atomic claim to avoid double-processing across instances.
+        const claimed = await this.prisma.jobQueue.updateMany({
+          where: { id: job.id, status: JobStatus.PENDING },
+          data: { status: JobStatus.PROCESSING, processedAt: new Date() },
+        });
+        if (claimed.count === 0) continue;
 
         await this.processJob(job as unknown as Job, queue);
         processed++;
@@ -73,11 +84,6 @@ export class JobWorkerService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async processJob(job: Job, queue: string): Promise<void> {
-    await this.prisma.jobQueue.update({
-      where: { id: job.id },
-      data: { status: JobStatus.PROCESSING, processedAt: new Date() },
-    });
-
     try {
       const handlers = this.registry.get(queue, job.name);
       const wildcardHandlers = this.registry.get(queue, '*');

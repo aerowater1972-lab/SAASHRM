@@ -1,11 +1,4 @@
-import { NodeSDK } from '@opentelemetry/sdk-node';
-import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
-import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
-import { resourceFromAttributes } from '@opentelemetry/resources';
-import { SemanticResourceAttributes } from '@opentelemetry/semantic-conventions';
-import { diag, DiagConsoleLogger, DiagLogLevel } from '@opentelemetry/api';
-
-export function initOtel(): NodeSDK | null {
+export async function initOtel(): Promise<any> {
   const endpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
   const serviceName = process.env.OTEL_SERVICE_NAME || 'flexy-hrms-api';
   const environment = process.env.NODE_ENV || 'development';
@@ -14,6 +7,13 @@ export function initOtel(): NodeSDK | null {
     console.log('[OTel] Disabled (no endpoint or test env)');
     return null;
   }
+
+  const { NodeSDK } = await import('@opentelemetry/sdk-node');
+  const { getNodeAutoInstrumentations } = await import('@opentelemetry/auto-instrumentations-node');
+  const { OTLPTraceExporter } = await import('@opentelemetry/exporter-trace-otlp-http');
+  const { resourceFromAttributes } = await import('@opentelemetry/resources');
+  const { SemanticResourceAttributes } = await import('@opentelemetry/semantic-conventions');
+  const { diag, DiagConsoleLogger, DiagLogLevel } = await import('@opentelemetry/api');
 
   if (process.env.OTEL_DEBUG === 'true') {
     diag.setLogger(new DiagConsoleLogger(), DiagLogLevel.DEBUG);

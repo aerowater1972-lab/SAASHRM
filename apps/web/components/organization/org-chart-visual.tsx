@@ -80,8 +80,9 @@ function collectPaths(node: OrgChartNodeData, query: string, path: string[] = []
 }
 
 function truncate(s: unknown, n: number): string {
-  if (s == null || s === undefined) return '';
+  if (s == null) return '';
   const str = String(s);
+  if (!str || str === 'undefined' || str === 'null') return '';
   return str.length > n ? str.slice(0, n - 1) + '…' : str;
 }
 
@@ -293,10 +294,10 @@ export default function OrgChartVisual({ root, onSelect }: Props) {
                     {p.data.type === 'department' ? '🏢' : p.data.type === 'position' ? '💼' : '👤'}
                   </text>
                   <text x={52} y={26} fontSize={12.5} fontWeight={700} fill="#0f172a" className="dark:fill-slate-100">
-                    {truncate(p.data.label, 26)}
+                    {truncate(p.data.label ?? '', 26)}
                   </text>
                   <text x={52} y={43} fontSize={11} fill="#64748b">
-                    {truncate(p.data.headName || p.data.positionTitle || st.badge, 30)}
+                    {truncate(p.data.headName ?? p.data.positionTitle ?? st.badge, 30)}
                   </text>
                   <text x={52} y={60} fontSize={10.5} fontWeight={600} fill={st.stroke}>
                     {p.data.vacant ? '⚠ Kosong' : `👥 ${p.headcount} orang`}

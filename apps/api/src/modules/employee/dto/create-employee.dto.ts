@@ -125,4 +125,36 @@ export class CreateEmployeeDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  // Biometrik (GAP-07): template terenkripsi (dibangun di Atas KMS/AWS)
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  biometricTemplateBase64?: string; // Base64 raw template untuk enroll
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  biometricType?: string; // fingerprint | face
+
+  // Biometric storage fields (GAP-07)
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  biometricTemplateEncrypted?: string; // Base64 encrypted template (BYTEA stored as text)
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  biometricKeyId?: string; // KMS key reference
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  biometricAlgorithm?: string; // Algorithm: AES-256-GCM
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsDateString()
+  biometricCreatedAt?: string; // Waktu enroll
 }

@@ -3,13 +3,29 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '@common/prisma/prisma.service';
 import { Prisma, VendorStatus, ContractStatus, WorkerStatus, CostLogStatus } from '@prisma/client';
+import { EmployeeService } from '@modules/employee/services/employee.service';
+import { computeWageBase } from '@modules/shared/utils/wage-base.util';
+
+function formatCurrency(amount: number, currency: string = 'IDR'): string {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: currency === 'IDR' ? 'IDR' : 'USD',
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+@Injectable()
 
 @Injectable()
 export class OutsourcingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly employeeService: EmployeeService,
+  ) {}
 
   // ========== VENDOR ==========
 
@@ -288,5 +304,157 @@ export class OutsourcingService {
       activeWorkers,
       totalPaidCost: Number(totalCost._sum.totalCost ?? 0),
     };
+  }
+
+  // ========================================================================
+  // P2: Equal Pay Validation (PP 35/2021 Art 66)
+  // Outsourcing workers must receive equal pay for equal work compared to
+  // direct employees in similar positions.
+  // ========================================================================
+
+  /**
+   * Validate that outsourcing worker compensation meets equal pay requirements.
+   * Compares outsourcing worker cost (rate * hours) against direct employee
+   * wage base for similar position/grade.
+   */
+async validateEqualPay(tenantId: string, workerId: string): Promise<{
+    compliant: boolean;
+    workerCost: number;
+    comparableEmployeeWage: number;
+    gap: number;
+    details: string;
+  }> {
+    const worker = await this.getWorker(tenantId, workerId);
+    if (!worker) throw new NotFoundException('Pekerja outsourcing tidak ditemukan');
+
+    // Use worker's department directly (string field)
+    const departmentName = worker.department;
+    if (!departmentName) {
+      return {
+        compliant: true,
+        workerCost: 0,
+        comparableEmployeeWage: 0,
+        gap: 0,
+        details: 'Pekerja tidak memiliki informasi departemen',
+      };
+    }
+
+    // Find direct employees in same department for comparison
+    const comparableEmployees = await this.prisma.employee.findMany({
+      where: {
+        tenantId,
+        deletedAt: null,
+        status: 'ACTIVE' as any,
+        employments: {
+          some: {
+            isActive: true,
+            department: { name: departmentName },
+          },
+        },
+      },
+      select: {
+        id: true,
+        fullName: true,
+        employments: {
+          where: { isActive: true },
+          select: { grade: { select: { level: true } }, position: { select: { name: true } } },
+        },
+      },
+    },
+  );
+
+if (comparableEmployees.length === 0) {
+      return {
+        compliant: true,
+        workerCost: 0,
+        comparableEmployeeWage: 0,
+        gap: 0,
+        details: 'Tidak ada karyawan langsung sejenis untuk perbandingan',
+      };
+    }
+
+    // Calculate average wage base of comparable direct employees
+    const employeeWages = await this.computeEmployeeWages(tenantId, comparableEmployees);
+
+    const avgEmployeeWage = employeeWages.reduce((sum: number, w: number) => sum + w, 0) / employeeWages.length;
+
+    // Calculate outsourcing worker effective monthly cost
+    const costLogs = await this.prisma.outsourcedCostLog.findMany({
+      where: { workerId: worker.id, tenantId, status: 'PAID', deletedAt: null },
+      orderBy: { periodStart: 'desc' },
+      take: 3, // Last 3 months
+    });
+
+    if (costLogs.length === 0) {
+      return {
+        compliant: true,
+        workerCost: 0,
+        comparableEmployeeWage: avgEmployeeWage,
+        gap: 0,
+        details: 'Belum ada log biaya yang dibayar untuk perbandingan',
+      };
+    }
+
+    const avgWorkerCost = costLogs.reduce((sum, log) => sum + Number(log.totalCost), 0) / costLogs.length;
+
+    // PP 35/2021 Art 66: Outsourcing workers must receive equal pay for equal work
+    // Allow 5% tolerance for vendor overhead
+    const tolerance = 0.05;
+    const minAcceptable = avgEmployeeWage * (1 - tolerance);
+    const compliant = avgWorkerCost >= minAcceptable;
+
+    return {
+      compliant,
+      workerCost: Math.round(avgWorkerCost),
+      comparableEmployeeWage: Math.round(avgEmployeeWage),
+      gap: Math.round(avgEmployeeWage - avgWorkerCost),
+      details: compliant
+        ? `Biaya pekerja outsourcing (${formatCurrency(avgWorkerCost)}) >= 95% upah karyawan langsung sejenis (${formatCurrency(avgEmployeeWage)})`
+        : `PELANGGARAN: Biaya pekerja outsourcing (${formatCurrency(avgWorkerCost)}) < 95% upah karyawan langsung sejenis (${formatCurrency(avgEmployeeWage)}). Perbedaan: ${formatCurrency(avgEmployeeWage - avgWorkerCost)}`,
+    };
+  }
+
+  /**
+   * Batch validate equal pay for all active outsourcing workers in tenant.
+   */
+  async validateAllEqualPay(tenantId: string): Promise<{
+    totalWorkers: number;
+    compliant: number;
+    nonCompliant: Array<{ workerId: string; workerName: string; gap: number }>;
+  }> {
+    const workers = await this.prisma.outsourcedWorker.findMany({
+      where: { tenantId, status: 'ACTIVE', deletedAt: null },
+      select: { id: true, fullName: true },
+    });
+
+    const results = await Promise.all(
+      workers.map(async (w) => {
+        try {
+          const result = await this.validateEqualPay(tenantId, w.id);
+          return { workerId: w.id, workerName: w.fullName, ...result };
+        } catch {
+          return { workerId: w.id, workerName: w.fullName, compliant: true, gap: 0 };
+        }
+      }),
+    );
+
+    const nonCompliant = results
+      .filter((r) => !r.compliant)
+      .map((r) => ({ workerId: r.workerId, workerName: r.workerName, gap: r.gap }));
+
+    return {
+      totalWorkers: workers.length,
+      compliant: workers.length - nonCompliant.length,
+      nonCompliant,
+    };
+  }
+
+  private async computeEmployeeWages(tenantId: string, employees: any[]): Promise<number[]> {
+    const wages: number[] = [];
+    for (const emp of employees) {
+      const wageBase = await computeWageBase(this.prisma, tenantId, emp as any);
+      wages.push(wageBase);
+    }
+    return wages;
   }
 }

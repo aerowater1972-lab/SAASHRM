@@ -138,6 +138,17 @@ export class ChangeSubscriptionStatusDto {
   reason?: string;
 }
 
+export class BulkUpdateSubscriptionStatusDto {
+  @ApiProperty({ description: 'Array ID langganan tenant' })
+  @IsArray()
+  @IsString({ each: true })
+  subscriptionIds!: string[];
+
+  @ApiProperty({ enum: ['ACTIVE', 'SUSPENDED', 'CANCELLED', 'PAST_DUE'] })
+  @IsEnum(['ACTIVE', 'SUSPENDED', 'CANCELLED', 'PAST_DUE'] as const)
+  status!: 'ACTIVE' | 'SUSPENDED' | 'CANCELLED' | 'PAST_DUE';
+}
+
 export class InvoiceItemDto {
   @ApiProperty({ example: 'Langganan Professional - Oktober 2026' })
   @IsString()

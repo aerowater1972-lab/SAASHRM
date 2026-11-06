@@ -16,6 +16,7 @@ import { AuthGuard } from '../../../common/guards/auth.guard';
 import { TenantGuard } from '../../../common/guards/tenant.guard';
 
 import { SandboxService } from '../services/sandbox.service';
+import { Permissions } from '@common/decorators/permissions.decorator';
 import {
   SandboxSetupDto,
   SandboxSetupResponse,
@@ -24,6 +25,7 @@ import {
 } from '../dto';
 
 @ApiTags('Sandbox')
+@Permissions('admin:tenant:read', 'admin:tenant:create', 'admin:tenant:delete')
 @Controller('sandbox')
 export class SandboxController {
   constructor(private readonly sandboxService: SandboxService) {}

@@ -96,7 +96,7 @@ export class KtpNpwpService {
 
   private async saveVerificationRecord(
     employeeId: string,
-    result: { valid: boolean; verificationMethod: string; verifiedAt: string; verificationData: {} }
+    result: { valid: boolean; verificationMethod: string; verifiedAt: string; verificationData: Record<string, unknown> }
   ): Promise<void> {
     // Cek employee exists
     const employee = await this.prisma.employee.findUnique({

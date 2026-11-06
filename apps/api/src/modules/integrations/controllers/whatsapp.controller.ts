@@ -1,8 +1,10 @@
 import { Controller, Post, Get, Body, Query, HttpCode, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { WhatsappService, WaTemplateName } from '../services/whatsapp.service';
+import { Permissions } from '@common/decorators/permissions.decorator';
 
 @ApiTags('Integrations - WhatsApp')
+@Permissions('admin:integration:read', 'admin:integration:create')
 @Controller('integrations/whatsapp')
 export class WhatsappController {
   constructor(private readonly wa: WhatsappService) {}

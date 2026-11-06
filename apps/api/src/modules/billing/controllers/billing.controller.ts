@@ -23,6 +23,7 @@ import {
   CreatePlanDto,
   UpdateInvoiceDto,
   UpdatePlanDto,
+  BulkUpdateSubscriptionStatusDto,
 } from '../dto/billing.dto';
 
 @ApiTags('Platform Billing')
@@ -92,6 +93,13 @@ export class BillingController {
     @Body() dto: ChangeSubscriptionStatusDto,
   ) {
     return this.billingService.changeSubscriptionStatus(id, dto);
+  }
+
+  @Post('subscriptions/bulk-status')
+  @Permissions('platform:subscription:update')
+  @ApiOperation({ summary: 'Bulk update status langganan multiple tenant' })
+  bulkChangeStatus(@Body() dto: BulkUpdateSubscriptionStatusDto) {
+    return this.billingService.bulkChangeSubscriptionStatus(dto);
   }
 
   // ---------- INVOICES ----------

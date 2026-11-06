@@ -8,15 +8,21 @@ import { CreateWageDto, UpdateWageDto } from '../dto/provincial-wage.dto';
 export class ProvincialWageService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(tenantId: string, filters: { province?: string; year?: number }) {
+  async findAll(tenantId: string, filters: { province?: string; city?: string; year?: number }) {
     const where: any = { tenantId };
     if (filters.province) {
       where.province = { contains: filters.province, mode: 'insensitive' };
     }
+    if (filters.city) {
+      where.city = { contains: filters.city, mode: 'insensitive' };
+    }
     if (filters.year) {
       where.year = filters.year;
     }
-    return this.prisma.provincialMinimumWage.findMany({ where, orderBy: [{ province: 'asc' }, { year: 'desc' }] });
+    return this.prisma.provincialMinimumWage.findMany({ 
+      where, 
+      orderBy: [{ province: 'asc' }, { city: 'asc' }, { year: 'desc' }] 
+    });
   }
 
   async findById(tenantId: string, id: string) {
@@ -31,6 +37,7 @@ export class ProvincialWageService {
         data: {
           tenantId,
           province: dto.province,
+          city: dto.city,
           year: dto.year,
           minimumWage: dto.amount,
           effectiveDate: new Date(new Date().getFullYear(), 0, 1),
@@ -38,7 +45,7 @@ export class ProvincialWageService {
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        throw new ConflictException('Wage entry for this province/year already exists');
+        throw new ConflictException('Wage entry for this province/city/year already exists');
       }
       throw error;
     }
@@ -68,24 +75,39 @@ export class ProvincialWageService {
     const province = employee.province;
     if (!province) return null;
 
-    const wageEntry = await this.prisma.provincialMinimumWage.findFirst({
-      where: { tenantId, province, year },
-    });
+    // Priority: city-level UMK > province-level UMP
+    let wageEntry = null;
+    if (employee.city) {
+      wageEntry = await this.prisma.provincialMinimumWage.findFirst({
+        where: { tenantId, province, city: employee.city, year },
+      });
+    }
+    if (!wageEntry) {
+      wageEntry = await this.prisma.provincialMinimumWage.findFirst({
+        where: { tenantId, province, city: null, year },
+      });
+    }
 
     return {
       employeeId,
       province,
+      city: employee.city,
       year,
       minimumWage: wageEntry?.minimumWage ?? null,
+      wageType: wageEntry?.city ? 'UMK' : 'UMP',
       hasProvincialWage: !!wageEntry,
     };
   }
 
-  async lookup(tenantId: string, province: string, year: number) {
-    const wage = await this.prisma.provincialMinimumWage.findFirst({
-      where: { tenantId, province, year },
-    });
-    if (!wage) throw new NotFoundException(`No wage entry for ${province} in ${year}`);
+  async lookup(tenantId: string, province: string, year: number, city?: string) {
+    const where: any = { tenantId, province, year };
+    if (city) {
+      where.city = city;
+    } else {
+      where.city = null;
+    }
+    const wage = await this.prisma.provincialMinimumWage.findFirst({ where });
+    if (!wage) throw new NotFoundException(`No wage entry for ${province}${city ? ` - ${city}` : ''} in ${year}`);
     return wage;
   }
 
@@ -111,9 +133,10 @@ export class ProvincialWageService {
 
   /**
    * Kepatuhan UMK (PP 36/2021): bandingkan upah (pokok + tunjangan tetap)
-   * tiap karyawan aktif dengan upah minimum provinsi domisilinya.
+   * tiap karyawan aktif dengan upah minimum provinsi/kota domisilinya.
    * Non-blokir: mengembalikan daftar di bawah minimum + yang tak bisa
    * dinilai (tanpa provinsi / tanpa entri upah).
+   * Priority: city-level UMK > province-level UMP
    */
   async checkCompliance(tenantId: string, year?: number) {
     const targetYear = year ?? new Date().getFullYear();
@@ -124,6 +147,7 @@ export class ProvincialWageService {
         employeeId: true,
         fullName: true,
         province: true,
+        city: true,
         employments: { where: { isActive: true }, select: { grade: { select: { level: true } } } },
       },
     });
@@ -138,11 +162,22 @@ export class ProvincialWageService {
         unknown.push({ employeeId: emp.id, reason: 'NO_PROVINCE' });
         continue;
       }
-      const entry = await this.prisma.provincialMinimumWage.findFirst({
-        where: { tenantId, province: emp.province, year: targetYear },
-      });
+      
+      // Priority: city-level UMK > province-level UMP
+      let entry = null;
+      if (emp.city) {
+        entry = await this.prisma.provincialMinimumWage.findFirst({
+          where: { tenantId, province: emp.province, city: emp.city, year: targetYear },
+        });
+      }
       if (!entry) {
-        unknown.push({ employeeId: emp.id, reason: 'NO_WAGE_ENTRY', province: emp.province });
+        entry = await this.prisma.provincialMinimumWage.findFirst({
+          where: { tenantId, province: emp.province, city: null, year: targetYear },
+        });
+      }
+      
+      if (!entry) {
+        unknown.push({ employeeId: emp.id, reason: 'NO_WAGE_ENTRY', province: emp.province, city: emp.city });
         continue;
       }
       const minimum = Number(entry.minimumWage);
@@ -154,6 +189,8 @@ export class ProvincialWageService {
           employeeCode: (emp as any).employeeId,
           fullName: (emp as any).fullName,
           province: emp.province,
+          city: emp.city,
+          wageType: entry.city ? 'UMK' : 'UMP',
           wage,
           minimumWage: minimum,
           shortfall: minimum - wage,

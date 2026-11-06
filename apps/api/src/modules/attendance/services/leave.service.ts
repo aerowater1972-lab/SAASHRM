@@ -416,6 +416,72 @@ export class LeaveService {
     }
     return { expired };
   }
+
+  /**
+   * P0: Monthly annual leave accrual (UU 13/2003 Art 79)
+   * Karyawan berhak 12 hari cuti tahunan per tahun setelah 12 bulan kerja.
+   * Accrual: 1 hari per bulan (12/12) untuk karyawan yang sudah melewati masa kerja 12 bulan.
+   * Dijalankan setiap tanggal 1 pukul 03:00.
+   */
+  @Cron('0 3 1 * *')
+  async accrueAnnualLeaveScheduled(): Promise<{ accrued: number; employees: number }> {
+    let totalAccrued = 0;
+    let totalEmployees = 0;
+    const tenants = await this.prisma.tenant.findMany({ select: { id: true } });
+    const today = new Date();
+
+    for (const tenant of tenants) {
+      const annualType = await this.prisma.leaveType.findFirst({
+        where: { tenantId: tenant.id, code: { in: ANNUAL_LEAVE_CODES }, isActive: true },
+        select: { id: true, annualEntitlementDays: true, carryForwardLimit: true },
+      });
+      if (!annualType) continue;
+
+      const employees = await this.prisma.employee.findMany({
+        where: { tenantId: tenant.id, deletedAt: null, status: 'ACTIVE' as any },
+        select: { id: true, startDate: true },
+      });
+
+      for (const emp of employees) {
+        if (!emp.startDate) continue;
+        const serviceMonths = calendarMonthsBetween(new Date(emp.startDate), today);
+        // Only accrue for employees who have passed 12 months of service
+        if (serviceMonths < 12) continue;
+
+        const year = today.getFullYear();
+        const entitlement = annualType.annualEntitlementDays ?? 12;
+        const monthlyAccrual = Math.floor(entitlement / 12); // 1 day per month for 12 days
+
+        const balance = await this.prisma.leaveBalance.findUnique({
+          where: { employeeId_leaveTypeId_year: { employeeId: emp.id, leaveTypeId: annualType.id, year } },
+        });
+
+        if (balance) {
+          await this.prisma.leaveBalance.update({
+            where: { id: balance.id },
+            data: { totalEntitled: { increment: monthlyAccrual } },
+          });
+        } else {
+          await this.prisma.leaveBalance.create({
+            data: {
+              tenantId: tenant.id,
+              employeeId: emp.id,
+              leaveTypeId: annualType.id,
+              year,
+              totalEntitled: monthlyAccrual,
+              totalUsed: 0,
+              totalPending: 0,
+              carryForward: 0,
+            },
+          });
+        }
+        totalAccrued += monthlyAccrual;
+        totalEmployees++;
+      }
+    }
+
+    return { accrued: totalAccrued, employees: totalEmployees };
+  }
   // ========================================================================
   // P1(d): Multi-level approval cuti (cermin OvertimeApprovalLevel/Route)
   // ========================================================================

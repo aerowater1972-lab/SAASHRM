@@ -28,6 +28,7 @@ import { RegulatorySyncService } from './services/regulatory-sync.service';
 import { FlipService } from './services/flip.service';
 import { FlipDisbursementCron } from './services/flip-disbursement.cron';
 import { PayrollReportService } from './services/payroll-report.service';
+import { PdfPayslipService } from './services/pdf-payslip.service';
 import { IntegrationsModule } from '@modules/integrations/integrations.module';
 
 @Module({
@@ -63,6 +64,7 @@ import { IntegrationsModule } from '@modules/integrations/integrations.module';
     FlipService,
     FlipDisbursementCron,
     PayrollReportService,
+    PdfPayslipService,
   ],
   exports: [
     ComponentService,
@@ -75,6 +77,7 @@ import { IntegrationsModule } from '@modules/integrations/integrations.module';
     ThrService,
     SeveranceService,
     RegulatorySyncService,
+    PdfPayslipService,
   ],
 })
 export class PayrollModule implements OnModuleInit {

@@ -5,6 +5,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { PrismaService } from '@common/prisma/prisma.service';
+import { assertSafeOutboundUrl } from '@common/util/safe-url.util';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 
@@ -602,6 +603,7 @@ async function readSnippet(res: Response): Promise<string> {
 
 /** POST JSON with timeout + one retry on network errors / 5xx. Throws HttpError on 4xx/5xx. */
 async function postJson(url: string, body: unknown, headers: Record<string, string>, timeoutMs = HTTP_TIMEOUT_MS): Promise<any> {
+  await assertSafeOutboundUrl(url);
   const attempt = async (): Promise<any> => {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -636,6 +638,7 @@ async function postJson(url: string, body: unknown, headers: Record<string, stri
 }
 
 async function getJson(url: string, headers: Record<string, string>, timeoutMs = HTTP_TIMEOUT_MS): Promise<any> {
+  await assertSafeOutboundUrl(url);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {

@@ -18,6 +18,7 @@ export class KtpNpwpController {
   @Permissions('employee:update')
   @ApiOperation({ summary: 'Verifikasi KTP/NPWP karyawan (mock Dukcapil)' })
   async verify(
+    @TenantId() tenantId: string,
     @Body() dto: { employeeId: string; nik?: string; npwp?: string },
   ) {
     return this.ktpNpwpService.verifyKtpNpwp(dto.employeeId, dto.nik, dto.npwp);
@@ -26,7 +27,7 @@ export class KtpNpwpController {
   @Get('status/:employeeId')
   @Permissions('employee:read')
   @ApiOperation({ summary: 'Cek status verifikasi KTP/NPWP karyawan' })
-  async getStatus(@Param('employeeId') employeeId: string) {
+  async getStatus(@TenantId() tenantId: string, @Param('employeeId') employeeId: string) {
     // Return mock status based on format validation
     // In real implementation, this would check against DB verified status
     return {

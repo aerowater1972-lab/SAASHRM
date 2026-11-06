@@ -10,12 +10,18 @@ export const metadata = {
   title: 'Flexy HRMS',
   description: 'Enterprise Human Resource Management SaaS',
   manifest: '/manifest.webmanifest',
-  themeColor: '#2563EB',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
     title: 'Flexy HRMS',
   },
+  other: {
+    'mobile-web-app-capable': 'yes',
+  },
+};
+
+export const viewport = {
+  themeColor: '#2563EB',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

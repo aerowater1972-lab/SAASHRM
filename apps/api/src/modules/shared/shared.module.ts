@@ -7,6 +7,7 @@ import { JobHandlerRegistry, JobWorkerService, LoggingJobHandler, NotificationJo
 import { NotificationService } from './notification/notification.service';
 import { PushNotificationService } from './notification/push-notification.service';
 import { AuditEventConsumer } from './events/audit-event.consumer';
+import { TrialLifecycleCron } from './cron/trial-lifecycle.cron';
 
 @Global()
 @Module({
@@ -22,6 +23,7 @@ import { AuditEventConsumer } from './events/audit-event.consumer';
     NotificationService,
     PushNotificationService,
     AuditEventConsumer,
+    TrialLifecycleCron,
   ],
   exports: [
     EventBusService,
@@ -31,6 +33,7 @@ import { AuditEventConsumer } from './events/audit-event.consumer';
     JobHandlerRegistry,
     NotificationService,
     PushNotificationService,
+    TrialLifecycleCron,
   ],
 })
 export class SharedModule implements OnModuleInit {
@@ -42,6 +45,7 @@ export class SharedModule implements OnModuleInit {
     private readonly loggingHandler: LoggingJobHandler,
     private readonly notificationHandler: NotificationJobHandler,
     private readonly outbox: OutboxService,
+    private readonly trialLifecycleCron: TrialLifecycleCron,
   ) {}
 
   onModuleInit() {

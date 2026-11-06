@@ -8,6 +8,7 @@ import { SharedModule } from './modules/shared/shared.module';
 import { AuthGuard } from './common/guards/auth.guard';
 import { TenantAccessGuard } from './common/guards/tenant-access.guard';
 import { CsrfGuard } from './common/guards/csrf.guard';
+import { PermissionGuard } from './common/guards/permission.guard';
 import { PlatformAuditInterceptor } from './common/interceptors/platform-audit.interceptor';
 import { WorkflowModule } from './modules/shared/workflow/workflow.module';
 import { HealthModule } from './modules/shared/health/health.module';
@@ -35,20 +36,25 @@ import { BillingModule } from './modules/billing/billing.module';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { Feedback360Module } from './modules/feedback360/feedback360.module';
 import { FormsModule } from './modules/forms/forms.module';
+import { BiometricsModule } from './modules/biometrics/biometrics.module';
 import { IDPModule } from './modules/idp/idp.module';
 import { LmsModule } from './modules/lms/lms.module';
 import { ProvincialWageModule } from './modules/provincial-wage/provincial-wage.module';
 import { DocumentManagementModule } from './modules/document-management/document-management.module';
 import { IntegrationsModule } from './modules/integrations/integrations.module';
-import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { CommunicationsModule } from './modules/communications/communications.module';
 import { CompensationModule } from './modules/compensation/compensation.module';
 import { SuccessionPlanningModule } from './modules/succession-planning/succession-planning.module';
 import { OutsourcingModule } from './modules/outsourcing/outsourcing.module';
 import { PdpaModule } from './modules/pdpa/pdpa.module';
+import { UnionRegistryModule } from './modules/union-registry/union-registry.module';
 import { ApiKeyModule } from './modules/api-key/api-key.module';
 import { SandboxModule } from './modules/sandbox/sandbox.module';
 import { DeprecationInterceptor } from './common/interceptors/deprecation.interceptor';
+import { WebhooksModule } from './modules/webhooks/webhooks.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { LeadsModule } from './modules/leads/leads.module';
+import { OnboardingModule } from './modules/onboarding/onboarding.module';
 
 @Module({
   imports: [
@@ -124,7 +130,12 @@ import { DeprecationInterceptor } from './common/interceptors/deprecation.interc
     SuccessionPlanningModule,
     OutsourcingModule,
     PdpaModule,
+    UnionRegistryModule,
+    BiometricsModule,
     WebhooksModule,
+    AuthModule,
+    LeadsModule,
+    OnboardingModule,
   ],
   providers: [
     {
@@ -142,6 +153,10 @@ import { DeprecationInterceptor } from './common/interceptors/deprecation.interc
     {
       provide: APP_GUARD,
       useClass: CsrfGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: PermissionGuard,
     },
     {
       provide: APP_INTERCEPTOR,

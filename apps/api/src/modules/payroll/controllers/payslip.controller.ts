@@ -1,4 +1,4 @@
-import { Controller, Get, Put, Post, Param, Query, Body, UseGuards } from '@nestjs/common';
+import { Controller, Get, Put, Post, Param, Query, Body, UseGuards, Res } from '@nestjs/common';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { PermissionGuard } from '@common/guards/permission.guard';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
@@ -6,13 +6,18 @@ import { Permissions } from '@common/decorators/permissions.decorator';
 import { TenantId } from '@common/decorators/tenant.decorator';
 import { CurrentUser, JwtUser } from '@common/decorators/current-user.decorator';
 import { PayslipService, PayslipViewer } from '../services/payslip.service';
+import { PdfPayslipService } from '../services/pdf-payslip.service';
+import type { Response } from 'express';
 
 @ApiTags('Payroll - Payslips')
 @ApiBearerAuth()
 @UseGuards(AuthGuard, PermissionGuard)
 @Controller('payroll/payslips')
 export class PayslipController {
-  constructor(private readonly payslipService: PayslipService) {}
+  constructor(
+    private readonly payslipService: PayslipService,
+    private readonly pdfPayslipService: PdfPayslipService,
+  ) {}
 
   private viewerOf(user?: JwtUser): PayslipViewer {
     return { employeeId: user?.employeeId ?? null, permissions: user?.permissions ?? [] };
@@ -47,13 +52,34 @@ export class PayslipController {
 
   @Get(':id/pdf')
   @Permissions('payroll:payslip:read')
-  @ApiOperation({ summary: 'Generate payslip PDF' })
+  @ApiOperation({ summary: 'Generate payslip PDF (standard Flexy format)' })
   generatePdf(
     @TenantId() tenantId: string,
     @Param('id') id: string,
     @CurrentUser() user?: JwtUser,
   ) {
     return this.payslipService.generatePdf(tenantId, id, this.viewerOf(user));
+  }
+
+  @Get(':id/pdf/standard')
+  @Permissions('payroll:payslip:read')
+  @ApiOperation({ summary: 'Generate payslip PDF (PP 35/2021 Art 90 compliant standard format)' })
+  async generateStandardPdf(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @CurrentUser() user?: JwtUser,
+    @Res() res?: Response,
+  ) {
+    const pdfBuffer = await this.pdfPayslipService.generatePayslipPdf(id, tenantId);
+    if (res) {
+      res.set({
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="payslip-standard-${id}.pdf"`,
+        'Content-Length': pdfBuffer.length,
+      });
+      return res.send(pdfBuffer);
+    }
+    return pdfBuffer;
   }
 
   @Get(':id/pdf-with-password')

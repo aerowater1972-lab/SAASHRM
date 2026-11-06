@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -42,6 +42,8 @@ import {
   Bell,
   Plus,
   ChevronRight,
+  RefreshCw,
+  Trash2,
 } from 'lucide-react';
 
 const bottomNav = [
@@ -80,6 +82,52 @@ export default function EssLeavePage() {
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [docName, setDocName] = useState('');
   const [docUploading, setDocUploading] = useState(false);
+
+  // Pull-to-refresh state
+  const [pullDistance, setPullDistance] = useState(0);
+  const [isPulling, setIsPulling] = useState(false);
+  const [refreshTriggered, setRefreshTriggered] = useState(false);
+  const touchStartRef = useRef<{ y: number; x: number; time: number } | null>(null);
+  const pullThreshold = 80;
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (window.scrollY === 0) {
+      touchStartRef.current = { y: e.touches[0].clientY, x: 0, time: Date.now() };
+      setIsPulling(true);
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!touchStartRef.current || !isPulling) return;
+    const deltaY = e.touches[0].clientY - touchStartRef.current.y;
+    if (deltaY > 0) {
+      e.preventDefault();
+      const distance = Math.min(deltaY * 0.5, pullThreshold * 1.5);
+      setPullDistance(distance);
+      if (distance >= pullThreshold) {
+        setRefreshTriggered(true);
+      }
+    }
+  };
+
+  const handleTouchEnd = async () => {
+    if (!touchStartRef.current || !isPulling) return;
+    if (pullDistance >= pullThreshold && refreshTriggered) {
+      await refetch();
+      // Haptic feedback if available
+      if ('vibrate' in navigator) navigator.vibrate(50);
+    }
+    setPullDistance(0);
+    setIsPulling(false);
+    setRefreshTriggered(false);
+    touchStartRef.current = null;
+    // Small delay to allow animation
+    setTimeout(() => setRefreshTriggered(false), 300);
+  };
+
+  // Swipe to cancel state
+  const [swipeOffsets, setSwipeOffsets] = useState<Record<string, number>>({});
+  const swipeThreshold = 80;
 
   const form = useForm<LeaveRequestInput>({
     resolver: zodResolver(leaveRequestSchema),
@@ -143,8 +191,25 @@ export default function EssLeavePage() {
       /* ignore */
     } finally {
       setCancellingId(null);
+      setSwipeOffsets({});
     }
   }
+
+  const handleSwipeMove = (id: string, deltaX: number) => {
+    // Only allow left swipe (negative deltaX)
+    if (deltaX < 0) {
+      setSwipeOffsets(prev => ({ ...prev, [id]: Math.max(deltaX, -120) }));
+    }
+  };
+
+  const handleSwipeEnd = (id: string) => {
+    const offset = swipeOffsets[id] || 0;
+    if (offset <= -swipeThreshold) {
+      handleCancel(id);
+    } else {
+      setSwipeOffsets(prev => ({ ...prev, [id]: 0 }));
+    }
+  };
 
   const header = (
     <Card className="rounded-none border-x-0 border-t-0 p-4 shadow-none">
@@ -205,8 +270,37 @@ export default function EssLeavePage() {
   }
 
   return (
-    <div className="mx-auto max-w-md pb-20">
-      {header}
+    <div
+      className="mx-auto max-w-md pb-20 touch-none"
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      style={{ touchAction: 'pan-y' }}
+    >
+      {/* Pull-to-refresh indicator */}
+      {isPulling && (
+        <div
+          className="fixed top-0 left-0 right-0 h-12 flex items-center justify-center z-50 pointer-events-none"
+          style={{ transform: `translateY(${Math.min(pullDistance, 80)}px)` }}
+        >
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <RefreshCw
+              className={`h-5 w-5 transition-transform ${
+                refreshTriggered ? 'animate-spin' : ''
+              }`}
+              style={{ transform: `rotate(${Math.min(pullDistance / 80, 1) * 180}deg)` }}
+            />
+            <span>
+              {refreshTriggered
+                ? 'Lepaskan untuk refresh'
+                : `Tarik ke bawah (${Math.round((pullDistance / 80) * 100)}%)`}
+            </span>
+          </div>
+        </div>
+      )}
+
+      <div className="mx-auto max-w-md pb-20">
+        {header}
 
       <div className="px-4 py-4">
         <Button className="w-full gap-2" onClick={() => setDialogOpen(true)}>
@@ -247,8 +341,38 @@ export default function EssLeavePage() {
         ) : (
           requests.map((req) => {
             const cfg = statusConfig[req.status] ?? statusConfig.PENDING;
+            const swipeOffset = swipeOffsets[req.id] || 0;
+            const isSwiping = swipeOffset !== 0;
             return (
-              <Card key={req.id} className="p-4">
+              <Card
+                key={req.id}
+                className="p-4 relative overflow-hidden transition-transform duration-200 ease-out"
+                style={{ transform: `translateX(${swipeOffset}px)` }}
+                onTouchStart={(e) => {
+                  if (req.status === 'PENDING') {
+                    touchStartRef.current = { y: e.touches[0].clientY, x: e.touches[0].clientX, time: Date.now() };
+                  }
+                }}
+                onTouchMove={(e) => {
+                  if (req.status !== 'PENDING') return;
+                  const deltaX = e.touches[0].clientX - (touchStartRef.current?.x || 0);
+                  if (deltaX < -10) {
+                    e.preventDefault();
+                    handleSwipeMove(req.id, deltaX);
+                  }
+                }}
+                onTouchEnd={() => handleSwipeEnd(req.id)}
+              >
+                {/* Swipe-to-cancel indicator */}
+{req.status === 'PENDING' && (
+                    <div
+                      className="absolute right-4 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity"
+                      style={{ opacity: Math.min(Math.abs(swipeOffsets[req.id] || 0) / 80, 1) }}
+                    >
+                      <Trash2 className="h-5 w-5 text-red-500" />
+                      <span className="ml-1 text-xs text-red-500 font-medium">Geser untuk batal</span>
+                    </div>
+                  )}
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold">
@@ -384,6 +508,7 @@ export default function EssLeavePage() {
       </Dialog>
 
       {nav}
-    </div>
+        </div>
+      </div>
   );
 }

@@ -3,6 +3,9 @@ import { ApiQuery, ApiBody, ApiParam } from '@nestjs/swagger';
 import { PaginationDto } from './dto/pagination.dto';
 import { ApiResponse } from './dto/api-response.dto';
 
+import { AuthenticatedOnly } from '@common/decorators/authenticated-only.decorator';
+
+@AuthenticatedOnly()
 export class BaseController {
   constructor(protected readonly service: any) {}
 

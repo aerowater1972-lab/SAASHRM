@@ -128,6 +128,12 @@ export class ResignationService {
   async approve(tenantId: string, id: string, approverId: string) {
     const request = await this.findOne(tenantId, id);
 
+    // Segregation of duties: cannot approve own resignation.
+    const approver = await this.prisma.user.findUnique({ where: { id: approverId }, select: { employeeId: true } });
+    if (approver?.employeeId && approver.employeeId === request.employeeId) {
+      throw new ForbiddenException('Tidak dapat menyetujui pengajuan sendiri (segregation of duties)');
+    }
+
     const transition = this.workflow.transition('resignation', request.status, 'APPROVE');
 
     const updated = await this.prisma.resignationRequest.update({
@@ -320,6 +326,46 @@ export class ResignationService {
 
   async offboard(tenantId: string, id: string) {
     const request = await this.findOne(tenantId, id);
+
+    // UU 13/2003 Art 153: Larangan PHK wanita hamil, melahirkan, masa subur
+    // Cek apakah karyawan perempuan dan sedang hamil/izin melahirkan/haid
+    const employee = await this.prisma.employee.findFirst({
+      where: { id: request.employeeId, tenantId },
+      select: { gender: true },
+    });
+
+    if (employee?.gender === 'FEMALE') {
+      // Cek cuti melahirkan/maternity yang sedang aktif (APPROVED)
+      const maternityLeaveCodes = ['MATERNITY', 'ML', 'MELahirkan', 'HAID', 'MENSTRUASI'];
+      const activeMaternityLeave = await this.prisma.leaveRequest.findFirst({
+        where: {
+          tenantId,
+          employeeId: request.employeeId,
+          status: 'APPROVED',
+          leaveType: { code: { in: maternityLeaveCodes } },
+          endDate: { gte: new Date() },
+        },
+        include: { leaveType: true },
+      });
+
+      if (activeMaternityLeave) {
+        throw new ForbiddenException(
+          `PHK dilarang untuk karyawan perempuan yang sedang ${activeMaternityLeave.leaveType.name} ` +
+          `(UU 13/2003 Art 153). Selesaikan cuti terlebih dahulu.`,
+        );
+      }
+
+      // Cek apakah ada data medis kehamilan di EmployeeMedical
+      const medical = await this.prisma.employeeMedical.findFirst({
+        where: { employeeId: request.employeeId },
+        select: { notes: true },
+      });
+      if (medical?.notes && /hamil|pregnant|kehamilan/i.test(medical.notes)) {
+        throw new ForbiddenException(
+          'PHK dilarang untuk karyawan yang sedang hamil (UU 13/2003 Art 153).',
+        );
+      }
+    }
 
     this.workflow.transition('resignation', request.status, 'OFFBOARD');
 

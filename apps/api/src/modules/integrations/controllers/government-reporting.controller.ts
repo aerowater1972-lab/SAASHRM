@@ -1,9 +1,12 @@
 import { Controller, Get, Post, Delete, Body, Param, Query, Res, HttpCode, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { TenantId } from '@common/decorators/tenant.decorator';
 import type { Response } from 'express';
 import { GovernmentReportingService } from '../services/government-reporting.service';
+import { Permissions } from '@common/decorators/permissions.decorator';
 
 @ApiTags('Integrations - Government Reporting')
+@Permissions('admin:integration:read', 'admin:integration:create', 'admin:integration:update', 'admin:integration:delete', 'ebupot:manage', 'ebupot:view')
 @Controller('integrations/government')
 export class GovernmentReportingController {
   constructor(private readonly reports: GovernmentReportingService) {}
@@ -11,25 +14,25 @@ export class GovernmentReportingController {
   @Post('configs')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create government report config (DJP/BPJS/SIPP)' })
-  createConfig(@Query('tenantId') tenantId: string, @Body() data: any) {
+  createConfig(@TenantId() tenantId: string, @Body() data: any) {
     return this.reports.createConfig(tenantId, data);
   }
 
   @Get('configs')
   @ApiOperation({ summary: 'List report configs' })
-  listConfigs(@Query('tenantId') tenantId: string) {
+  listConfigs(@TenantId() tenantId: string) {
     return this.reports.listConfigs(tenantId);
   }
 
   @Get('configs/:id')
   @ApiOperation({ summary: 'Get config with reports' })
-  getConfig(@Param('id') id: string, @Query('tenantId') tenantId: string) {
+  getConfig(@Param('id') id: string, @TenantId() tenantId: string) {
     return this.reports.getConfig(tenantId, id);
   }
 
   @Delete('configs/:id')
   @ApiOperation({ summary: 'Delete report config' })
-  deleteConfig(@Param('id') id: string, @Query('tenantId') tenantId: string) {
+  deleteConfig(@Param('id') id: string, @TenantId() tenantId: string) {
     return this.reports.deleteConfig(tenantId, id);
   }
 
@@ -37,7 +40,7 @@ export class GovernmentReportingController {
   @ApiOperation({ summary: 'Generate report for period (optional entityId for multi-NPWP)' })
   generate(
     @Param('id') id: string,
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Body() data: { periodStart: string; periodEnd: string; entityId?: string },
   ) {
     return this.reports.generateReport(tenantId, id, new Date(data.periodStart), new Date(data.periodEnd), data?.entityId);
@@ -97,7 +100,7 @@ export class GovernmentReportingController {
   @Get('calendar')
   @ApiOperation({ summary: 'Monthly compliance calendar (statutory dues + THR H-7)' })
   calendar(
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Query('year') year: string,
     @Query('month') month: string,
   ) {

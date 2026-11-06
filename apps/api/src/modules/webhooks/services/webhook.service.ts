@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { createHmac, createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { PrismaService } from '@common/prisma/prisma.service';
+import { assertSafeOutboundUrl } from '@common/util/safe-url.util';
 import { AuditService } from '@modules/admin/services/audit.service';
 import { WebhookDelivery, WebhookEndpoint } from '@prisma/client';
 import {
@@ -264,6 +265,16 @@ export class WebhookService {
     const rawBody = JSON.stringify(delivery.payload);
     const signature = this.sign(endpoint.secretHash, rawBody);
     const attempts = delivery.attempts + 1;
+
+    try {
+      await assertSafeOutboundUrl(endpoint.url);
+    } catch (err) {
+      await this.prisma.webhookDelivery.update({
+        where: { id: delivery.id },
+        data: { status: 'FAILED', errorMsg: `Unsafe endpoint URL: ${(err as Error).message}` },
+      });
+      return 'failed';
+    }
 
     try {
       const controller = new AbortController();

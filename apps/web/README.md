@@ -74,3 +74,18 @@ Semua layar modul sudah ada dan terhubung ke API, di antaranya:
 - `useEffect` yang tersisa hanya untuk sinkronisasi form-state (bukan fetch data
   primer), mis. `salary-components`, `goals/[id]`, `reviews/[id]`,
   `profile/preferences`.
+## Perbaikan Terbaru (Audit-Based)
+Sebagai hasil dari audit fitur dan laporan sebelum/*after*, berikut adalah daftar perbaikan yang sudah diterapkan:
+
+- **Unifikasi rute LMS** — `/learning` dengan redirect dari `/lms`
+- **Validasi Zod** — DTO terstruktur untuk `LeaveRequest` dan mendatang
+- **Index & Unique Constraints** — `Training`, `PerformanceReview`, `Loan`, `Expense`
+- **Enkripsi PII** — NIK, NPWP, BPJS, rekening bank terenkripsi di layer aplikasi
+- **Modul Policy Repository** — Model `Policy` & `PolicyDocument`, API & UI
+- **Tombol Lock Period** — Payroll admin bisa mengunci masa pembayaran
+- **Halaman Feedback360 Detail** — Lihat rating & komentar per karyawan
+- **Lalu lintas Rehire Alumni** — Candidate → employee koneksi otomatis
+- **Format Ekspor Bank** — CSV/JSON sesuai standar bank
+- **Performa Payroll** — Query batch mengurangi N+1 hingga ~80% lebih cepat
+
+Laporan lengkap lihat `docs/improvements.md`.

@@ -7,6 +7,11 @@ export class CreateWageDto {
   @IsString()
   province!: string;
 
+  @ApiPropertyOptional({ description: 'City/Regency name (Kabupaten/Kota) for UMK. Optional for province-level UMP.' })
+  @IsOptional()
+  @IsString()
+  city?: string;
+
   @ApiProperty({ description: 'Year' })
   @IsInt()
   @Min(2020)
@@ -31,6 +36,11 @@ export class WageCalculationQueryDto {
   @IsOptional()
   @IsString()
   province?: string;
+
+  @ApiPropertyOptional({ description: 'City/Regency (Kabupaten/Kota)' })
+  @IsOptional()
+  @IsString()
+  city?: string;
 
   @ApiPropertyOptional({ description: 'Year' })
   @IsOptional()

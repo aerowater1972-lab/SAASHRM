@@ -315,13 +315,14 @@ function UserRoleDialog({
   const [email, setEmail] = useState('');
   const assignMutation = useAssignRoleToUser();
   const removeMutation = useRemoveRoleFromUser();
-  const { data: users = [] } = useUsers();
+  const { data: usersResponse } = useUsers();
+const users = usersResponse?.data ?? [];
 
   function submit() {
     if (!email) return;
-    const match = (users as any[]).find(
+    const match = Array.isArray(users) ? users.find(
       (u) => u.email?.toLowerCase() === email.toLowerCase(),
-    );
+    ) : null;
     if (!match) {
       alert('User dengan email tersebut tidak ditemukan di tenant ini.');
       return;
@@ -354,12 +355,10 @@ function UserRoleDialog({
           </div>
           <div className="space-y-1">
             <p className="text-xs font-semibold text-muted-foreground">User terikat:</p>
-            {(users as any[]).filter((u: any) => (u.userRoles ?? []).some((ur: any) => ur.roleId === roleId)).length === 0 ? (
+            {Array.isArray(users) && users.filter((u: any) => (u.userRoles ?? []).some((ur: any) => ur.roleId === roleId)).length === 0 ? (
               <p className="text-xs text-muted-foreground">Belum ada user.</p>
             ) : (
-              (users as any[])
-                .filter((u: any) => (u.userRoles ?? []).some((ur: any) => ur.roleId === roleId))
-                .map((u: any) => (
+              (Array.isArray(users) ? users.filter((u: any) => (u.userRoles ?? []).some((ur: any) => ur.roleId === roleId)) : []).map((u: any) => (
                   <div key={u.id} className="flex items-center justify-between rounded border px-3 py-2 text-sm">
                     <span>{u.fullName || u.email}</span>
                     <Button

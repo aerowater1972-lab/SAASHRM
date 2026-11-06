@@ -1,10 +1,13 @@
 import { Controller, Get, Post, Body, Patch, Param, Delete, Query, ParseUUIDPipe } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
+import { TenantId } from '@common/decorators/tenant.decorator';
 import { OffboardingMilestone, TaskStatus } from '@prisma/client';
 import { OffboardingMilestoneService } from '../services/offboarding-milestone.service';
 import { CreateOffboardingMilestoneDto, UpdateOffboardingMilestoneDto, CompleteMilestoneDto } from '../dto/create-offboarding-milestone.dto';
+import { Permissions } from '@common/decorators/permissions.decorator';
 
 @ApiTags('Offboarding Milestones')
+@Permissions('resignations:read', 'resignations:offboard', 'resignations:clearance:read', 'resignations:clearance:create', 'resignations:clearance:issue')
 @Controller('offboarding-milestones')
 export class OffboardingMilestoneController {
   constructor(private readonly service: OffboardingMilestoneService) {}
@@ -12,7 +15,7 @@ export class OffboardingMilestoneController {
   @Get()
   @ApiOperation({ summary: 'List offboarding milestones' })
   async findAll(
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Query('resignationId') resignationId?: string,
     @Query('status') status?: TaskStatus,
     @Query('page') page = 1,
@@ -25,14 +28,14 @@ export class OffboardingMilestoneController {
   @Get(':id')
   @ApiOperation({ summary: 'Get a milestone' })
   @ApiParam({ name: 'id', type: String })
-  async findOne(@Query('tenantId') tenantId: string, @Param('id', ParseUUIDPipe) id: string) {
+  async findOne(@TenantId() tenantId: string, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.findOne(tenantId, id);
   }
 
   @Get('resignation/:resignationId')
   @ApiOperation({ summary: 'Get milestones by resignation' })
   async findByResignation(
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Param('resignationId', ParseUUIDPipe) resignationId: string
   ) {
     return this.service.findByResignation(tenantId, resignationId);
@@ -41,7 +44,7 @@ export class OffboardingMilestoneController {
   @Post('resignation/:resignationId')
   @ApiOperation({ summary: 'Create milestone' })
   async create(
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Param('resignationId', ParseUUIDPipe) resignationId: string,
     @Body() dto: CreateOffboardingMilestoneDto
   ) {
@@ -51,7 +54,7 @@ export class OffboardingMilestoneController {
   @Post('resignation/:resignationId/bulk')
   @ApiOperation({ summary: 'Bulk create milestones' })
   async bulkCreate(
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Param('resignationId', ParseUUIDPipe) resignationId: string,
     @Body() dto: { milestones: CreateOffboardingMilestoneDto[] }
   ) {
@@ -61,7 +64,7 @@ export class OffboardingMilestoneController {
   @Patch(':id')
   @ApiOperation({ summary: 'Update milestone' })
   async update(
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateOffboardingMilestoneDto
   ) {
@@ -71,7 +74,7 @@ export class OffboardingMilestoneController {
   @Patch(':id/complete')
   @ApiOperation({ summary: 'Complete milestone' })
   async complete(
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CompleteMilestoneDto
   ) {
@@ -81,7 +84,7 @@ export class OffboardingMilestoneController {
   @Delete(':id')
   @ApiOperation({ summary: 'Delete milestone' })
   async remove(
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Param('id', ParseUUIDPipe) id: string
   ) {
     return this.service.delete(tenantId, id);
@@ -90,7 +93,7 @@ export class OffboardingMilestoneController {
   @Post('resignation/:resignationId/generate-defaults')
   @ApiOperation({ summary: 'Generate default milestones for resignation' })
   async generateDefaults(
-    @Query('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Param('resignationId', ParseUUIDPipe) resignationId: string
   ) {
     return this.service.generateDefaultMilestones(tenantId, resignationId);

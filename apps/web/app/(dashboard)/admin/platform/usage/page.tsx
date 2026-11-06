@@ -22,6 +22,15 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { RefreshCw, Camera } from 'lucide-react';
+import {
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+} from 'recharts';
 
 function formatDate(value: string): string {
   return new Date(value).toLocaleDateString('id-ID', {
@@ -100,7 +109,8 @@ export default function PlatformUsagePage() {
       )}
 
       {tenantId && !isLoading && !error && usage.length > 0 && (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {/* Summary Card */}
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base">Ringkasan 30 Hari Terakhir</CardTitle>
@@ -125,6 +135,38 @@ export default function PlatformUsagePage() {
             </CardContent>
           </Card>
 
+          {/* Usage Trend Chart */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">Trend Penggunaan 30 Hari</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={300}>
+                <LineChart data={usage}>
+                  <XAxis dataKey="date" strokeDasharray="5 5" />
+                  <YAxis />
+                  <Tooltip />
+                  <Legend />
+                  <Line
+                    type="monotone"
+                    dataKey="activeEmployees"
+                    stroke="#8884d8"
+                    activeDot={{ r: 8 }}
+                    name="Karyawan Aktif"
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="storageMb"
+                    stroke="#82ca9d"
+                    activeDot={{ r: 8 }}
+                    name="Storage (MB)"
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          {/* Usage History Table */}
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base">Riwayat</CardTitle>

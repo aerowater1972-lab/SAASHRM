@@ -11,12 +11,14 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { TenantAccessGuard } from '@common/guards/tenant-access.guard';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
+import { AuthenticatedOnly } from '@common/decorators/authenticated-only.decorator';
 import { PlatformSupportService } from '../services/platform-support.service';
 import { CreateTicketDto, TicketListQueryDto } from '../dto/platform-operations.dto';
 
 @ApiTags('Customer Support Portal')
 @ApiBearerAuth()
 @UseGuards(AuthGuard, TenantAccessGuard)
+@AuthenticatedOnly()
 @Controller('customer/support')
 export class CustomerPortalController {
   constructor(private readonly support: PlatformSupportService) {}

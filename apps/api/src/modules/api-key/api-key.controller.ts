@@ -13,6 +13,7 @@ import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { TenantId } from '../../common/decorators/tenant.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
+import { Permissions } from '../../common/decorators/permissions.decorator';
 
 import { ApiKeyService } from './services/api-key.service';
 import {
@@ -24,6 +25,7 @@ import {
 } from './dto';
 
 @ApiTags('API Keys')
+@Permissions('admin:integration:read', 'admin:integration:create', 'admin:integration:update', 'admin:integration:delete')
 @Controller('api-keys')
 export class ApiKeyController {
   constructor(private readonly apiKeyService: ApiKeyService) {}
