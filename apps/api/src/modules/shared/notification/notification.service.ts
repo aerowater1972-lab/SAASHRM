@@ -176,6 +176,8 @@ export class NotificationService {
         return { title: 'Onboarding Task Completed', body: `Task completed by ${payload.completedBy}.` };
       case DomainEventType.CANDIDATE_CONVERTED:
         return { title: 'Candidate Converted', body: `Candidate converted to employee ${payload.employeeCode}, joining ${payload.joinDate}.` };
+      case DomainEventType.DISCIPLINARY_CASE_CREATED:
+        return { title: 'Surat Peringatan Dibuat', body: `SP ${payload.spLevel} dibuat untuk karyawan ${payload.employeeId}.` };
       case DomainEventType.REVIEW_CYCLE_FINALIZED:
         return { title: 'Review Cycle Finalized', body: `Review cycle ${payload.cycleId} finalized — ${payload.finalScoresCount} scores published.` };
       // ——— Learning events ———

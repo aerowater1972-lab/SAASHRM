@@ -9,6 +9,7 @@ import {
 import { PrismaService } from '@common/prisma/prisma.service';
 import { EventBusService } from '@modules/shared/events/event-bus.service';
 import { DomainEventType } from '@modules/shared/events/event-registry';
+import { NotificationService } from '@modules/shared/notification/notification.service';
 import { SpLevel, DisciplinaryStatus, PpeStatus, Prisma } from '@prisma/client';
 import { CreateViolationCategoryDto, UpdateViolationCategoryDto } from '../dto/create-violation-category.dto';
 import { CreateDisciplinaryCaseDto, UpdateDisciplinaryCaseDto } from '../dto/create-disciplinary-case.dto';
@@ -26,6 +27,7 @@ export class EmployeeRelationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly eventBus: EventBusService,
+    private readonly notificationService: NotificationService,
   ) {}
 
   // -----------------------------------------------------------------------
@@ -124,6 +126,15 @@ export class EmployeeRelationsService {
         employeeId: dto.employeeId,
         spLevel,
         tenantId,
+      });
+
+      // Send notification to HR and the employee's manager
+      await this.notificationService.send({
+        tenantId,
+        templateKey: 'disciplinary.case.created',
+        title: 'Surat Peringatan Dibuat',
+        body: `SP ${spLevel} dibuat untuk karyawan ${created.employee?.fullName || dto.employeeId}.`,
+        payload: { caseId: created.id, employeeId: dto.employeeId, spLevel },
       });
     } catch (err) {
       this.logger.warn(`Failed to publish disciplinary case event: ${(err as Error).message}`);

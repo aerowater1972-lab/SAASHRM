@@ -8,9 +8,11 @@ import { NotificationService } from './notification/notification.service';
 import { PushNotificationService } from './notification/push-notification.service';
 import { AuditEventConsumer } from './events/audit-event.consumer';
 import { TrialLifecycleCron } from './cron/trial-lifecycle.cron';
+import { NotificationController } from './notification/notification.controller';
 
 @Global()
 @Module({
+  controllers: [NotificationController],
   providers: [
     EventBusService,
     AuditEventService,
