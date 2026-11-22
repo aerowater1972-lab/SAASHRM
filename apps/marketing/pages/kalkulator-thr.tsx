@@ -1,24 +1,11 @@
 import { useState } from 'react';
 import Link from 'next/link';
+import { calculateTHR, THRInput } from '../lib/thr-calculator';
 
 export const metadata = {
   title: 'Kalkulator THR - Flexy HRM',
   description: 'Hitung THR (Tunjangan Hari Raya) sesuai PP 35/2021 dengan kalkulator gratis.',
 };
-
-// Simplified THR calculation per PP 35/2021
-function calculateTHR(gajiBulanan: number, bulanCuti: number, bonusTahunan: number) {
-  // THR = 1/12 * gaji bulanan * (12 - bulan cuti) + bonus (if applicable)
-  const thrGaji = (gajiBulanan / 12) * (12 - bulanCuti);
-  const totalTHR = thrGaji + (bonusTahunan > 0 ? bonusTahunan : 0);
-  
-  return {
-    thrGaji: Math.round(thrGaji),
-    thrBonus: Math.round(bonusTahunan > 0 ? bonusTahunan : 0),
-    totalTHR: Math.round(totalTHR),
-    disclaimer: 'Regulasi berlaku PP 35/2021. Hasil ini adalah estimasi, bukan perhitungan resmi.',
-  };
-}
 
 export default function KalkulatorTHR() {
   const [gaji, setGaji] = useState('');
@@ -32,7 +19,13 @@ export default function KalkulatorTHR() {
     const cutiNum = parseInt(bulanCuti) || 0;
     const bonusNum = parseFloat(bonus) || 0;
     
-    const calc = calculateTHR(gajiNum, cutiNum, bonusNum);
+    const input: THRInput = {
+      gajiBulanan: gajiNum,
+      bulanCuti: cutiNum,
+      bonusTahunan: bonusNum,
+    };
+    
+    const calc = calculateTHR(input);
     setResult(calc);
   };
 
@@ -102,11 +95,15 @@ export default function KalkulatorTHR() {
                   <div className="space-y-2">
                     <div className="flex justify-between">
                       <span className="text-gray-600">THR dari Gaji:</span>
-                      <span className="font-bold text-gray-900">Rp {result.thrGaji.toLocaleString('id-ID')}</span>
+                      <span className="font-bold text-gray-900">Rp {result.komponenTHR.thrGaji.toLocaleString('id-ID')}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">THR dari Cuti:</span>
+                      <span className="font-bold text-gray-900">Rp {result.komponenTHR.thrCuti.toLocaleString('id-ID')}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-600">THR dari Bonus:</span>
-                      <span className="font-bold text-gray-900">Rp {result.thrBonus.toLocaleString('id-ID')}</span>
+                      <span className="font-bold text-gray-900">Rp {result.komponenTHR.thrBonus.toLocaleString('id-ID')}</span>
                     </div>
                     <div className="flex justify-between border-t border-blue-200 pt-2 mt-2">
                       <span className="text-gray-900 font-semibold">Total THR:</span>

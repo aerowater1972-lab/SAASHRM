@@ -1,11 +1,100 @@
 import Link from 'next/link';
+import { useState } from 'react';
 
 export const metadata = {
   title: 'Hubungi Sales - Flexy HRM',
   description: 'Hubungi tim sales Flexy HRM untuk demo produk atau konsultasi kompliance.',
 };
 
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+
 export default function HubungiSalesPage() {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState(false);
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    company: '',
+    companySize: '',
+    industry: '',
+  });
+
+  const getAttribution = () => {
+    try {
+      const attr = localStorage.getItem('attribution');
+      return attr ? JSON.parse(attr) : {};
+    } catch {
+      return {};
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+
+    try {
+      const attr = getAttribution();
+      const response = await fetch(`${API_BASE}/api/v1/api/leads`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...formData,
+          landingPage: window.location.pathname,
+          consent: true,
+          utmSource: attr.utmSource,
+          utmMedium: attr.utmMedium,
+          utmCampaign: attr.utmCampaign,
+          utmContent: attr.utmContent,
+          utmTerm: attr.utmTerm,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Gagal mengirim permintaan');
+      }
+
+      setSuccess(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengirim. Coba lagi.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
+
+  if (success) {
+    return (
+      <main className="min-h-screen bg-white">
+        <section className="py-16 lg:py-24 bg-gradient-to-b from-blue-50 to-white">
+          <div className="container-max text-center">
+            <div className="max-w-md mx-auto">
+              <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                <svg className="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+              </div>
+              <h1 className="text-3xl font-bold text-gray-900 mb-4">Permintaan Terkirim!</h1>
+              <p className="text-gray-600 mb-8">
+                Tim sales kami akan menghubungi Anda segera. Terima kasih atas minat Anda terhadap Flexy HRMS.
+              </p>
+              <Link href="/" className="inline-flex items-center justify-center px-8 py-4 bg-blue-600 text-white font-semibold rounded-full hover:bg-blue-700 transition-colors">
+                Kembali ke Beranda
+              </Link>
+            </div>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="min-h-screen bg-white">
       {/* Hero Section */}
@@ -24,7 +113,7 @@ export default function HubungiSalesPage() {
       <section className="section-padding">
         <div className="container-max max-w-2xl">
           <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
-            <form className="space-y-6">
+            <form onSubmit={handleSubmit} className="space-y-6">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -32,7 +121,10 @@ export default function HubungiSalesPage() {
                   </label>
                   <input
                     type="text"
+                    name="name"
                     required
+                    value={formData.name}
+                    onChange={handleChange}
                     className="w-full rounded-xl border border-gray-200 px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                     placeholder="Nama lengkap"
                   />
@@ -43,7 +135,10 @@ export default function HubungiSalesPage() {
                   </label>
                   <input
                     type="email"
+                    name="email"
                     required
+                    value={formData.email}
+                    onChange={handleChange}
                     className="w-full rounded-xl border border-gray-200 px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                     placeholder="email@perusahaan.com"
                   />
@@ -56,7 +151,10 @@ export default function HubungiSalesPage() {
                   </label>
                   <input
                     type="tel"
+                    name="phone"
                     required
+                    value={formData.phone}
+                    onChange={handleChange}
                     className="w-full rounded-xl border border-gray-200 px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                     placeholder="+62 812-3456-7890"
                   />
@@ -67,7 +165,10 @@ export default function HubungiSalesPage() {
                   </label>
                   <input
                     type="text"
+                    name="company"
                     required
+                    value={formData.company}
+                    onChange={handleChange}
                     className="w-full rounded-xl border border-gray-200 px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                     placeholder="Nama perusahaan"
                   />
@@ -79,10 +180,13 @@ export default function HubungiSalesPage() {
                     Ukuran Perusahaan
                   </label>
                   <select
+                    name="companySize"
                     required
+                    value={formData.companySize}
+                    onChange={handleChange}
                     className="w-full rounded-xl border border-gray-200 px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                   >
-                    <option value="" disabled selected>-- Pilih ukuran --</option>
+                    <option value="" disabled>-- Pilih ukuran --</option>
                     <option value="50">50-100 karyawan</option>
                     <option value="200">100-500 karyawan</option>
                     <option value="500">500+ karyawan</option>
@@ -93,10 +197,13 @@ export default function HubungiSalesPage() {
                     Industri
                   </label>
                   <select
+                    name="industry"
                     required
+                    value={formData.industry}
+                    onChange={handleChange}
                     className="w-full rounded-xl border border-gray-200 px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                   >
-                    <option value="" disabled selected>-- Pilih industri --</option>
+                    <option value="" disabled>-- Pilih industri --</option>
                     <option value="perkebunan">Perkebunan / Lahan</option>
                     <option value="jasa">Perusahaan Jasa</option>
                     <option value="startup">Startup Teknologi</option>
@@ -104,14 +211,20 @@ export default function HubungiSalesPage() {
                   </select>
                 </div>
               </div>
+              {error && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm">
+                  {error}
+                </div>
+              )}
               <p className="text-xs text-gray-500">
                 Data akan digunakan untuk jadwalan demo dan tidak akan dibagikan.
               </p>
               <button
                 type="submit"
-                className="w-full py-4 px-6 bg-blue-600 text-white font-semibold rounded-full hover:bg-blue-700 transition-colors shadow-lg shadow-blue-600/25"
+                disabled={loading}
+                className="w-full py-4 px-6 bg-blue-600 text-white font-semibold rounded-full hover:bg-blue-700 transition-colors shadow-lg shadow-blue-600/25 disabled:opacity-50"
               >
-                Kirim Permintaan Demo
+                {loading ? 'Mengirim...' : 'Kirim Permintaan Demo'}
               </button>
             </form>
           </div>

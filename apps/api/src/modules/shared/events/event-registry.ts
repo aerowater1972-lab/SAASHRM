@@ -12,6 +12,8 @@ export enum DomainEventType {
   PERFORMANCE_SCORE_FINALIZED = 'performance.score.finalized',
   RESIGNATION_EFFECTIVE       = 'resignation.effective',
   DATA_CHANGED                = '*.data.changed',
+  DISCIPLINARY_CASE_CREATED   = 'disciplinary.case.created',
+  DISCIPLINARY_CASE_ESCALATED = 'disciplinary.case.escalated',
 
   // Internal / additional events (not in contract but used in-process)
   MOVEMENT_APPROVED           = 'movement.approved',
@@ -228,5 +230,17 @@ export const EVENT_REGISTRY: Record<DomainEventType, EventDefinition> = {
     description: 'Alumni record created for offboarded employee',
     aggregateType: 'resignation',
     expectedPayload: { alumniId: 'string', employeeId: 'string', tenantId: 'string' },
+  },
+  [DomainEventType.DISCIPLINARY_CASE_CREATED]: {
+    type: DomainEventType.DISCIPLINARY_CASE_CREATED,
+    description: 'Disciplinary case created',
+    aggregateType: 'employee-relations',
+    expectedPayload: { caseId: 'string', employeeId: 'string', spLevel: 'string', tenantId: 'string' },
+  },
+  [DomainEventType.DISCIPLINARY_CASE_ESCALATED]: {
+    type: DomainEventType.DISCIPLINARY_CASE_ESCALATED,
+    description: 'Disciplinary case escalated',
+    aggregateType: 'employee-relations',
+    expectedPayload: { caseId: 'string', employeeId: 'string', spLevel: 'string', tenantId: 'string' },
   },
 };

@@ -1,45 +1,16 @@
 import { useState } from 'react';
 import Link from 'next/link';
+import { calculatePPh21, PPh21Input } from '../lib/pph21-calculator';
 
 export const metadata = {
   title: 'Kalkulator PPh 21 (TER) - Flexy HRM',
   description: 'Hitung PPh 21 TER dengan kalkulator gratis. Input gaji, tunjangan, status kawin, jumlah anak.',
 };
 
-// Simplified PPh 21 TER calculation
-function calculatePPH21(gajiBulanan: number, tunjangan: number, statusKawin: boolean, jumlahAnak: number) {
-  const totalPenghasilan = gajiBulanan + tunjangan;
-  const ptkp = statusKawin ? 54000000 : 0; // PTKP kawin
-  const ptkpAnak = jumlahAnak * 4500000; // PTKP per anak
-  const totalPTKP = ptkp + ptkpAnak;
-  
-  // Simplified progressive tax (simplified for demonstration)
-  const pkp = Math.max(0, totalPenghasilan * 12 - totalPTKP);
-  
-  let pajakTahunan = 0;
-  if (pkp <= 60000000) {
-    pajakTahunan = pkp * 0.05;
-  } else if (pkp <= 250000000) {
-    pajakTahunan = 3000000 + (pkp - 60000000) * 0.15;
-  } else if (pkp <= 500000000) {
-    pajakTahunan = 31500000 + (pkp - 250000000) * 0.25;
-  } else {
-    pajakTahunan = 94000000 + (pkp - 500000000) * 0.30;
-  }
-  
-  const pajakBulanan = pajakTahunan / 12;
-  
-  return {
-    bulanan: Math.round(pajakBulanan),
-    tahunan: Math.round(pajakTahunan),
-    disclaimer: 'Regulasi berlaku Oktober 2025. Hasil ini adalah estimasi, bukan perhitungan resmi.',
-  };
-}
-
 export default function KalkulatorPPH21() {
   const [gaji, setGaji] = useState('');
   const [tunjangan, setTunjangan] = useState('');
-  const [statusKawin, setStatusKawin] = useState(false);
+  const [statusKawin, setStatusKawin] = useState<'TK' | 'K'>('TK');
   const [jumlahAnak, setJumlahAnak] = useState('0');
   const [result, setResult] = useState<any>(null);
 
@@ -49,7 +20,14 @@ export default function KalkulatorPPH21() {
     const tunjanganNum = parseFloat(tunjangan) || 0;
     const anakNum = parseInt(jumlahAnak) || 0;
     
-    const calc = calculatePPH21(gajiNum, tunjanganNum, statusKawin, anakNum);
+    const input: PPh21Input = {
+      gajiBulanan: gajiNum,
+      tunjangan: tunjanganNum,
+      statusKawin: statusKawin,
+      jumlahAnak: anakNum,
+    };
+    
+    const calc = calculatePPh21(input);
     setResult(calc);
   };
 
@@ -96,12 +74,12 @@ export default function KalkulatorPPH21() {
                     Status Kawin
                   </label>
                   <select
-                    value={statusKawin ? 'kawin' : 'belum'}
-                    onChange={(e) => setStatusKawin(e.target.value === 'kawin')}
+                    value={statusKawin}
+                    onChange={(e) => setStatusKawin(e.target.value as 'TK' | 'K')}
                     className="w-full rounded-xl border border-gray-200 px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                   >
-                    <option value="belum">Belum Kawin</option>
-                    <option value="kawin">Kawin</option>
+                    <option value="TK">Belum Kawin (TK)</option>
+                    <option value="K">Kawin (K)</option>
                   </select>
                 </div>
                 <div>
@@ -132,12 +110,16 @@ export default function KalkulatorPPH21() {
                   <h3 className="text-lg font-bold text-gray-900 mb-4">Hasil Perhitungan</h3>
                   <div className="space-y-2">
                     <div className="flex justify-between">
+                      <span className="text-gray-600">Total Penghasilan Bulanan:</span>
+                      <span className="font-bold text-gray-900">Rp {result.totalPenghasilanBulanan.toLocaleString('id-ID')}</span>
+                    </div>
+                    <div className="flex justify-between">
                       <span className="text-gray-600">PPh 21 Bulanan:</span>
-                      <span className="font-bold text-gray-900">Rp {result.bulanan.toLocaleString('id-ID')}</span>
+                      <span className="font-bold text-gray-900">Rp {result.pph21Bulanan.toLocaleString('id-ID')}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-600">PPh 21 Tahunan:</span>
-                      <span className="font-bold text-gray-900">Rp {result.tahunan.toLocaleString('id-ID')}</span>
+                      <span className="font-bold text-gray-900">Rp {result.pph21Tahunan.toLocaleString('id-ID')}</span>
                     </div>
                   </div>
                   <p className="text-xs text-gray-500 mt-4">{result.disclaimer}</p>

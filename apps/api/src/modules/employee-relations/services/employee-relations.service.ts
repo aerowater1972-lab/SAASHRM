@@ -4,8 +4,11 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Logger,
 } from '@nestjs/common';
 import { PrismaService } from '@common/prisma/prisma.service';
+import { EventBusService } from '@modules/shared/events/event-bus.service';
+import { DomainEventType } from '@modules/shared/events/event-registry';
 import { SpLevel, DisciplinaryStatus, PpeStatus, Prisma } from '@prisma/client';
 import { CreateViolationCategoryDto, UpdateViolationCategoryDto } from '../dto/create-violation-category.dto';
 import { CreateDisciplinaryCaseDto, UpdateDisciplinaryCaseDto } from '../dto/create-disciplinary-case.dto';
@@ -18,7 +21,12 @@ const DEFAULT_SP_VALIDITY_DAYS = 180;
 
 @Injectable()
 export class EmployeeRelationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(EmployeeRelationsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly eventBus: EventBusService,
+  ) {}
 
   // -----------------------------------------------------------------------
   // ViolationCategory
@@ -108,6 +116,19 @@ export class EmployeeRelationsService {
 
     // Mentok di SP3 + pelanggaran baru = jalur PHK (MISCONDUCT) via modul
     // Resignation (TERMINATION) + Severance. Tandai agar HR tidak mengulang SP3.
+
+    // Publish event for Performance module integration (I-09)
+    try {
+      await this.eventBus.publishTypedViaOutbox(DomainEventType.DISCIPLINARY_CASE_CREATED, {
+        caseId: created.id,
+        employeeId: dto.employeeId,
+        spLevel,
+        tenantId,
+      });
+    } catch (err) {
+      this.logger.warn(`Failed to publish disciplinary case event: ${(err as Error).message}`);
+    }
+
     return {
       ...created,
       terminationEligible: (activeSp?.spLevel as SpLevel | undefined) === 'SP3',
