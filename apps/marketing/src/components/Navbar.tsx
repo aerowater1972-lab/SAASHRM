@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { useState } from 'react';
+import LanguageSwitcher from './LanguageSwitcher';
 
 const navigation = [
   {
@@ -102,6 +103,7 @@ export default function Navbar() {
 
           {/* CTA Buttons */}
           <div className="hidden lg:flex items-center space-x-3">
+            <LanguageSwitcher />
             <Link
               href="/login"
               className="px-4 py-2 text-gray-700 hover:text-blue-600 font-medium transition-colors"
@@ -161,6 +163,9 @@ export default function Navbar() {
                 </div>
               ))}
               <div className="pt-4 border-t border-gray-200 space-y-2 px-4">
+              <div className="flex justify-center mb-4">
+                <LanguageSwitcher />
+              </div>
                 <Link
                   href="/login"
                   className="block px-4 py-2 text-gray-700 hover:bg-blue-50 hover:text-blue-600 rounded-lg transition-colors font-medium"

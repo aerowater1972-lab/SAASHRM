@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { useTranslation } from '../lib/i18n';
 
 export const metadata = {
   title: 'Keamanan - Flexy HRM',
@@ -6,67 +7,15 @@ export const metadata = {
 };
 
 export default function KeamananPage() {
+  const { t } = useTranslation();
+
   const features = [
-    {
-      title: 'Enkripsi Data',
-      description: 'AES-256-GCM menyimpan template biometrik di RDS PostgreSQL. Kunci dikelola AWS KMS.',
-      icon: (
-        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-        </svg>
-      ),
-      color: 'blue',
-    },
-    {
-      title: 'RBAC module:action',
-      description: 'Granular permission control per module & action. Dilihat di permission.guard.ts.',
-      icon: (
-        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-        </svg>
-      ),
-      color: 'green',
-    },
-    {
-      title: 'Audit Log Terintegrasi',
-      description: 'Setiap aksi karyawan dicatat dengan timestamp. Dilihat di audit.service.ts.',
-      icon: (
-        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-        </svg>
-      ),
-      color: 'purple',
-    },
-    {
-      title: 'SSO SAML2',
-      description: 'Single Sign-On dengan SAML2 domain perusahaan. Dilihat di idp.module.ts.',
-      icon: (
-        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-        </svg>
-      ),
-      color: 'orange',
-    },
-    {
-      title: 'Backup & Recovery',
-      description: 'Backup otomatis data tenant. Policyretention disimpan di data-retention-policy.',
-      icon: (
-        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
-        </svg>
-      ),
-      color: 'cyan',
-    },
-    {
-      title: 'Status Sistem',
-      description: 'Baca dari endpoint publik. Live status terintegrasi.',
-      icon: (
-        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      ),
-      color: 'red',
-    },
+    { title: t('security.encryption'), description: t('security.encryptionDesc'), color: 'blue' },
+    { title: t('security.rbac'), description: t('security.rbacDesc'), color: 'green' },
+    { title: t('security.auditLog'), description: t('security.auditLogDesc'), color: 'purple' },
+    { title: t('security.sso'), description: t('security.ssoDesc'), color: 'orange' },
+    { title: t('security.backup'), description: t('security.backupDesc'), color: 'cyan' },
+    { title: t('security.status'), description: t('security.statusDesc'), color: 'red' },
   ];
 
   const colorMap: Record<string, string> = {
@@ -80,26 +29,26 @@ export default function KeamananPage() {
 
   return (
     <main className="min-h-screen bg-white">
-      {/* Hero Section */}
       <section className="py-16 lg:py-24 bg-gradient-to-b from-blue-50 to-white">
         <div className="container-max text-center">
           <h1 className="text-4xl sm:text-5xl font-bold text-gray-900 mb-4">
-            Keamanan yang Dibuktikan
+            {t('security.title')}
           </h1>
           <p className="text-lg text-gray-600 mb-8 max-w-2xl mx-auto">
-            Kami hanya klaim yang terbukti dari kode Flexy HRMS. Semua fitur keamanan diverifikasi dari sumber kode.
+            {t('security.subtitle')}
           </p>
         </div>
       </section>
 
-      {/* Features Grid */}
       <section className="section-padding">
         <div className="container-max">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {features.map((feature, i) => (
               <div key={i} className="card">
                 <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-6 ${colorMap[feature.color]}`}>
-                  {feature.icon}
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                  </svg>
                 </div>
                 <h3 className="text-xl font-bold text-gray-900 mb-3">{feature.title}</h3>
                 <p className="text-gray-600 leading-relaxed">{feature.description}</p>
@@ -109,11 +58,10 @@ export default function KeamananPage() {
         </div>
       </section>
 
-      {/* Disclaimer */}
       <section className="py-8 px-4 sm:px-6 lg:px-8 border-t border-gray-200">
         <div className="container-max">
           <p className="text-center text-sm text-gray-500">
-            Sertifikasi belum terverifikasi secara independen. Klaim di atas dibuktikan dari kode sumber Flexy HRMS (agustus 2025).
+            {t('security.disclaimer')}
           </p>
         </div>
       </section>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Link from 'next/link';
+import { useTranslation } from '../lib/i18n';
 
 export const metadata = {
   title: 'Login - Flexy HRM',
@@ -7,6 +8,7 @@ export const metadata = {
 };
 
 export default function LoginPage() {
+  const { t } = useTranslation();
   const [slug, setSlug] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -19,7 +21,6 @@ export default function LoginPage() {
     setError('');
 
     try {
-      // Validasi slug: hanya alphanumeric dan hyphen
       const cleanSlug = slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
       
       if (cleanSlug.length < 3) {
@@ -28,9 +29,6 @@ export default function LoginPage() {
         return;
       }
 
-      // Redirect ke login tenant
-      // Format: https://{slug}.flexy-hrms.com/login
-      // Atau SSO SAML2 jika dikonfigurasi
       window.location.href = `https://${cleanSlug}.flexy-hrms.com/login`;
     } catch (err) {
       setError('Gagal mengarahkan ke login. Coba lagi.');
@@ -40,21 +38,20 @@ export default function LoginPage() {
 
   return (
     <main className="min-h-screen bg-white">
-      {/* Hero Section */}
       <section className="py-16 lg:py-24 bg-gradient-to-b from-blue-50 to-white">
         <div className="container-max">
           <div className="max-w-md mx-auto">
             <h1 className="text-4xl sm:text-5xl font-bold text-gray-900 mb-4 text-center">
-              Masuk
+              {t('auth.login')}
             </h1>
             <p className="text-lg text-gray-600 mb-8 text-center">
-              Masukkan slug atau domain tenant Anda untuk melanjutkan.
+              {t('auth.enterTenantSlug')}
             </p>
             <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
               <form onSubmit={handleSubmit} className="space-y-6">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Slug / Domain Tenant
+                    {t('auth.tenantSlug')}
                   </label>
                   <input
                     type="text"
@@ -78,14 +75,14 @@ export default function LoginPage() {
                   disabled={loading || !slug.trim()}
                   className="w-full py-4 px-6 bg-blue-600 text-white font-semibold rounded-full hover:bg-blue-700 transition-colors shadow-lg shadow-blue-600/25 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {loading ? 'Mengarahkan...' : 'Masuk'}
+                  {loading ? t('common.loading') : t('auth.login')}
                 </button>
               </form>
               <div className="mt-6 pt-6 border-t border-gray-200 text-center">
                 <p className="text-sm text-gray-600">
                   Belum punya akun?{' '}
                   <Link href="/signup" className="font-medium text-blue-600 hover:underline">
-                    Daftar trial gratis
+                    {t('common.signup')}
                   </Link>
                 </p>
               </div>

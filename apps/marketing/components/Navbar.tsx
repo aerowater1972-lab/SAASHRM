@@ -1,48 +1,51 @@
 import Link from 'next/link';
 import { useState } from 'react';
-
-const navigation = [
-  {
-    name: 'Layanan',
-    href: '/fitur',
-    dropdown: [
-      { name: 'Absensi & Kehadiran', href: '/fitur/absensi', desc: 'Liveness, anti fake-GPS, shift' },
-      { name: 'Payroll & Pajak', href: '/fitur/payroll', desc: 'e-Bupot, UMK/MP, slip gaji' },
-      { name: 'HR Administration', href: '/fitur/hr', desc: 'Karyawan, cuti, lembur, K3' },
-      { name: 'K3 & Employee Relations', href: '/fitur/k3', desc: 'Surat peringatan, LKS Bipartit' },
-      { name: 'Rekrutmen', href: '/fitur/rekrutmen', desc: 'Lowongan, kandidat, onboarding' },
-      { name: 'Performance & Talent', href: '/fitur/performance', desc: 'OKR, 360°, IDP' },
-      { name: 'ESS & Mobile', href: '/fitur/ess', desc: 'Self-service web & mobile' },
-    ],
-  },
-  {
-    name: 'Solusi Bisnis',
-    href: '/solusi',
-    dropdown: [
-      { name: 'Perkebunan / Lahan', href: '/solusi/perkebunan', desc: 'Absensi lahan + anti fake-GPS' },
-      { name: 'Perusahaan Jasa', href: '/solusi/jasa', desc: 'Absensi kantor + SSO SAML2' },
-      { name: 'Startup Teknologi', href: '/solusi/startup', desc: 'Skalasi dari 5 karyawan' },
-      { name: 'Retail', href: '/solusi/retail', desc: 'Multi-cabang + inventory' },
-    ],
-  },
-  { name: 'Harga', href: '/harga' },
-  { name: 'Hubungi Kami', href: '/hubungi-sales' },
-  {
-    name: 'Tambahan',
-    href: '/tambahan',
-    dropdown: [
-      { name: 'Informasi Perusahaan', href: '/tentang-kami', desc: 'Tentang Flexy HRM' },
-      { name: 'FAQ', href: '/faq', desc: 'Pertanyaan yang sering diajukan' },
-      { name: 'Karir', href: '/karir', desc: 'Bergabung dengan tim kami' },
-      { name: 'Keamanan', href: '/keamanan', desc: 'Enkripsi, RBAC, audit log' },
-      { name: 'Blog', href: '/blog', desc: 'Artikel & panduan' },
-    ],
-  },
-];
+import LanguageSwitcher from './LanguageSwitcher';
+import { useTranslation } from '../lib/i18n';
 
 export default function Navbar() {
+  const { t } = useTranslation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+
+  const navigation = [
+    {
+      name: t('nav.services'),
+      href: '/fitur',
+      dropdown: [
+        { name: t('nav.attendance'), href: '/fitur/absensi', desc: 'Liveness, anti fake-GPS, shift' },
+        { name: t('nav.payroll'), href: '/fitur/payroll', desc: 'e-Bupot, UMK/MP, slip gaji' },
+        { name: t('nav.hrAdmin'), href: '/fitur/hr', desc: 'Karyawan, cuti, lembur, K3' },
+        { name: t('nav.k3'), href: '/fitur/k3', desc: 'Surat peringatan, LKS Bipartit' },
+        { name: t('nav.recruitment'), href: '/fitur/rekrutmen', desc: 'Lowongan, kandidat, onboarding' },
+        { name: t('nav.performance'), href: '/fitur/performance', desc: 'OKR, 360°, IDP' },
+        { name: t('nav.ess'), href: '/fitur/ess', desc: 'Self-service web & mobile' },
+      ],
+    },
+    {
+      name: t('nav.businessSolutions'),
+      href: '/solusi',
+      dropdown: [
+        { name: t('nav.plantation'), href: '/solusi/perkebunan', desc: 'Absensi lahan + anti fake-GPS' },
+        { name: t('nav.servicesCompany'), href: '/solusi/jasa', desc: 'Absensi kantor + SSO SAML2' },
+        { name: t('nav.startup'), href: '/solusi/startup', desc: 'Skalasi dari 5 karyawan' },
+        { name: t('nav.retail'), href: '/solusi/retail', desc: 'Multi-cabang + inventory' },
+      ],
+    },
+    { name: t('nav.pricing'), href: '/harga' },
+    { name: t('nav.contactUs'), href: '/hubungi-sales' },
+    {
+      name: t('nav.additional'),
+      href: '/tambahan',
+      dropdown: [
+        { name: t('nav.companyInfo'), href: '/tentang-kami', desc: 'Tentang Flexy HRM' },
+        { name: t('nav.faq'), href: '/faq', desc: 'Pertanyaan yang sering diajukan' },
+        { name: t('nav.careers'), href: '/karir', desc: 'Bergabung dengan tim kami' },
+        { name: t('nav.security'), href: '/keamanan', desc: 'Enkripsi, RBAC, audit log' },
+        { name: t('nav.blog'), href: '/blog', desc: 'Artikel & panduan' },
+      ],
+    },
+  ];
 
   return (
     <header className="sticky top-0 z-50 bg-white border-b border-gray-200">
@@ -102,17 +105,18 @@ export default function Navbar() {
 
           {/* CTA Buttons */}
           <div className="hidden lg:flex items-center space-x-3">
+            <LanguageSwitcher />
             <Link
               href="/login"
               className="px-4 py-2 text-gray-700 hover:text-blue-600 font-medium transition-colors"
             >
-              Log in
+              {t('common.login')}
             </Link>
             <Link
               href="/signup"
               className="px-6 py-2.5 bg-blue-600 text-white font-semibold rounded-full hover:bg-blue-700 transition-colors shadow-lg shadow-blue-600/25"
             >
-              Coba gratis
+              {t('common.signup')}
             </Link>
           </div>
 
@@ -161,19 +165,22 @@ export default function Navbar() {
                 </div>
               ))}
               <div className="pt-4 border-t border-gray-200 space-y-2 px-4">
+                <div className="flex justify-center mb-4">
+                  <LanguageSwitcher />
+                </div>
                 <Link
                   href="/login"
                   className="block px-4 py-2 text-gray-700 hover:bg-blue-50 hover:text-blue-600 rounded-lg transition-colors font-medium"
                   onClick={() => setMobileMenuOpen(false)}
                 >
-                  Log in
+                  {t('common.login')}
                 </Link>
                 <Link
                   href="/signup"
                   className="block px-4 py-2.5 bg-blue-600 text-white font-semibold rounded-full text-center hover:bg-blue-700 transition-colors"
                   onClick={() => setMobileMenuOpen(false)}
                 >
-                  Coba gratis
+                  {t('common.signup')}
                 </Link>
               </div>
             </div>

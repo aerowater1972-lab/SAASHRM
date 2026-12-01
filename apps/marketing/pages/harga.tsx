@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
+import { useTranslation } from '../lib/i18n';
 
 export const metadata = {
   title: 'Harga - Flexy HRM',
@@ -7,6 +8,7 @@ export const metadata = {
 };
 
 export default function HargaPage() {
+  const { t } = useTranslation();
   const [plans, setPlans] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -65,19 +67,17 @@ export default function HargaPage() {
 
   return (
     <main className="min-h-screen bg-white">
-      {/* Hero Section */}
       <section className="py-16 lg:py-24 bg-gradient-to-b from-blue-50 to-white">
         <div className="container-max text-center">
           <h1 className="text-4xl sm:text-5xl font-bold text-gray-900 mb-4">
-            Pilih Paket yang Tepat
+            {t('pricing.title')}
           </h1>
           <p className="text-lg text-gray-600 mb-8 max-w-2xl mx-auto">
-            Paket dibaca dari Platform Console, perubahan otomatis tercermin di sini. Harga per karyawan per bulan.
+            {t('pricing.subtitle')}
           </p>
         </div>
       </section>
 
-      {/* Pricing Cards */}
       <section className="section-padding">
         <div className="container-max">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto">
@@ -93,7 +93,7 @@ export default function HargaPage() {
                 {plan.popular && (
                   <div className="absolute -top-4 left-1/2 -translate-x-1/2">
                     <span className="bg-blue-600 text-white text-sm font-semibold px-4 py-1 rounded-full">
-                      Paling Populer
+                      {t('pricing.mostPopular')}
                     </span>
                   </div>
                 )}
@@ -106,7 +106,7 @@ export default function HargaPage() {
                   <span className="text-gray-500">/bln</span>
                 </div>
                 <p className="text-gray-600 text-sm mb-6">
-                  Maksimal {plan.maxEmployees} karyawan aktif
+                  {t('pricing.maxEmployees', { count: plan.maxEmployees })}
                 </p>
                 <ul className="space-y-3 mb-8">
                   {plan.features.map((feat: string, i: number) => (
@@ -126,7 +126,7 @@ export default function HargaPage() {
                       : 'bg-gray-100 text-gray-900 hover:bg-gray-200'
                   }`}
                 >
-                  Mulai Daftar Gratis
+                  {t('pricing.startFree')}
                 </Link>
               </div>
             ))}
@@ -169,8 +169,7 @@ export default function HargaPage() {
       <section className="py-8 px-4 sm:px-6 lg:px-8 border-t border-gray-200">
         <div className="container-max">
           <p className="text-center text-sm text-gray-500">
-            Harga per Oktober 2025, regulasi dapat berubah. Diskon tahunan tersedia
-            bagi paket berlangganan tahunan—hubungi sales untuk detail.
+            {t('pricing.disclaimer')}
           </p>
         </div>
       </section>

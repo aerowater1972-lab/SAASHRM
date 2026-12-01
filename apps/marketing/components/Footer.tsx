@@ -1,6 +1,9 @@
 import Link from 'next/link';
+import { useTranslation } from '../lib/i18n';
 
 export default function Footer() {
+  const { t } = useTranslation();
+
   return (
     <footer style={{ backgroundColor: '#111827', color: '#D1D5DB' }}>
       <div className="container-max py-12 lg:py-16">
@@ -12,9 +15,7 @@ export default function Footer() {
               <span style={{ color: '#60A5FA', fontSize: '1.5rem', fontWeight: 'bold' }}>HRM</span>
             </div>
             <p style={{ color: '#D1D5DB', fontSize: '0.875rem', marginBottom: '1.5rem', lineHeight: '1.625', maxWidth: '20rem' }}>
-              HRM multi-tenant untuk UKM-Menengah Indonesia.
-              <br />
-              Anti fake-GPS, e-Bupot PPh 21, UMK/UMP.
+              {t('footer.companyDesc')}
             </p>
             <div className="flex space-x-3">
               <a href="#" className="w-9 h-9 rounded-full flex items-center justify-center transition-colors" style={{ backgroundColor: '#374151', color: '#D1D5DB' }}>
@@ -37,40 +38,40 @@ export default function Footer() {
 
           {/* Layanan */}
           <div>
-            <h3 style={{ color: '#FFFFFF', fontWeight: 'bold', marginBottom: '1rem', fontSize: '1rem' }}>Layanan</h3>
+            <h3 style={{ color: '#FFFFFF', fontWeight: 'bold', marginBottom: '1rem', fontSize: '1rem' }}>{t('footer.services')}</h3>
             <ul className="space-y-2.5 text-sm" style={{ color: '#D1D5DB' }}>
-              <li><Link href="/fitur/absensi" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">Absensi & Kehadiran</Link></li>
-              <li><Link href="/fitur/payroll" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">Payroll & Pajak</Link></li>
-              <li><Link href="/fitur/hr" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">HR Administration</Link></li>
-              <li><Link href="/fitur/k3" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">K3 & Employee Relations</Link></li>
-              <li><Link href="/fitur/rekrutmen" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">Rekrutmen</Link></li>
-              <li><Link href="/fitur/performance" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">Performance & Talent</Link></li>
-              <li><Link href="/fitur/ess" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">ESS & Mobile</Link></li>
+              <li><Link href="/fitur/absensi" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">{t('nav.attendance')}</Link></li>
+              <li><Link href="/fitur/payroll" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">{t('nav.payroll')}</Link></li>
+              <li><Link href="/fitur/hr" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">{t('nav.hrAdmin')}</Link></li>
+              <li><Link href="/fitur/k3" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">{t('nav.k3')}</Link></li>
+              <li><Link href="/fitur/rekrutmen" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">{t('nav.recruitment')}</Link></li>
+              <li><Link href="/fitur/performance" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">{t('nav.performance')}</Link></li>
+              <li><Link href="/fitur/ess" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">{t('nav.ess')}</Link></li>
             </ul>
           </div>
 
           {/* Solusi Bisnis */}
           <div>
-            <h3 style={{ color: '#FFFFFF', fontWeight: 'bold', marginBottom: '1rem', fontSize: '1rem' }}>Solusi Bisnis</h3>
+            <h3 style={{ color: '#FFFFFF', fontWeight: 'bold', marginBottom: '1rem', fontSize: '1rem' }}>{t('footer.businessSolutions')}</h3>
             <ul className="space-y-2.5 text-sm" style={{ color: '#D1D5DB' }}>
-              <li><Link href="/solusi/perkebunan" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">Perkebunan / Lahan</Link></li>
-              <li><Link href="/solusi/jasa" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">Perusahaan Jasa</Link></li>
-              <li><Link href="/solusi/startup" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">Startup Teknologi</Link></li>
-              <li><Link href="/solusi/retail" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">Retail</Link></li>
+              <li><Link href="/solusi/perkebunan" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">{t('nav.plantation')}</Link></li>
+              <li><Link href="/solusi/jasa" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">{t('nav.servicesCompany')}</Link></li>
+              <li><Link href="/solusi/startup" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">{t('nav.startup')}</Link></li>
+              <li><Link href="/solusi/retail" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">{t('nav.retail')}</Link></li>
             </ul>
           </div>
 
           {/* Tambahan */}
           <div>
-            <h3 style={{ color: '#FFFFFF', fontWeight: 'bold', marginBottom: '1rem', fontSize: '1rem' }}>Tambahan</h3>
+            <h3 style={{ color: '#FFFFFF', fontWeight: 'bold', marginBottom: '1rem', fontSize: '1rem' }}>{t('footer.additional')}</h3>
             <ul className="space-y-2.5 text-sm" style={{ color: '#D1D5DB' }}>
-              <li><Link href="/tentang-kami" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">Informasi Perusahaan</Link></li>
-              <li><Link href="/faq" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">FAQ</Link></li>
-              <li><Link href="/karir" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">Karir</Link></li>
-              <li><Link href="/keamanan" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">Keamanan</Link></li>
-              <li><Link href="/blog" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">Blog</Link></li>
-              <li><Link href="/harga" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">Harga</Link></li>
-              <li><Link href="/hubungi-sales" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">Hubungi Kami</Link></li>
+              <li><Link href="/tentang-kami" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">{t('nav.companyInfo')}</Link></li>
+              <li><Link href="/faq" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">{t('nav.faq')}</Link></li>
+              <li><Link href="/karir" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">{t('nav.careers')}</Link></li>
+              <li><Link href="/keamanan" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">{t('nav.security')}</Link></li>
+              <li><Link href="/blog" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">{t('nav.blog')}</Link></li>
+              <li><Link href="/harga" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">{t('nav.pricing')}</Link></li>
+              <li><Link href="/hubungi-sales" style={{ color: '#D1D5DB' }} className="hover:text-white transition-colors">{t('nav.contactUs')}</Link></li>
             </ul>
           </div>
         </div>
@@ -79,17 +80,17 @@ export default function Footer() {
         <div style={{ borderTop: '1px solid #374151', marginTop: '3rem' }}>
           <div className="container-max py-6 flex flex-col md:flex-row items-center justify-between gap-4">
             <p style={{ color: '#D1D5DB', fontSize: '0.875rem' }}>
-              © {new Date().getFullYear()} Flexy HRM. All Rights Reserved.
+              © {new Date().getFullYear()} Flexy HRM. {t('footer.copyright')}
             </p>
             <div className="flex flex-wrap gap-6 justify-center md:justify-end">
               <Link href="/privacy-policy" style={{ color: '#D1D5DB', fontSize: '0.875rem' }} className="hover:text-white transition-colors">
-                Pemberitahuan Privasi
+                {t('footer.privacy')}
               </Link>
               <Link href="/terms-of-service" style={{ color: '#D1D5DB', fontSize: '0.875rem' }} className="hover:text-white transition-colors">
-                Syarat dan Ketentuan
+                {t('footer.terms')}
               </Link>
               <Link href="/cookie-policy" style={{ color: '#D1D5DB', fontSize: '0.875rem' }} className="hover:text-white transition-colors">
-                Pengaturan Cookie
+                {t('footer.cookies')}
               </Link>
             </div>
           </div>
