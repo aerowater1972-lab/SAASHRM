@@ -1,4 +1,4 @@
-import Link from 'next/link';
+﻿import Link from 'next/link';
 import { useTranslation } from '../lib/i18n';
 
 export const metadata = {
@@ -37,6 +37,18 @@ export default function KeamananPage() {
           <p className="text-lg text-gray-600 mb-8 max-w-2xl mx-auto">
             {t('security.subtitle')}
           </p>
+        </div>
+      </section>
+
+      <section className="pt-4 pb-8">
+        <div className="container-max">
+          <img
+            src="/screenshot-keamanan.svg"
+            alt="Ringkasan keamanan: enkripsi, RBAC, audit log, dan status backup"
+            width={720}
+            height={480}
+            className="w-full h-auto rounded-2xl border border-gray-200 shadow-xl bg-gray-50"
+          />
         </div>
       </section>
 

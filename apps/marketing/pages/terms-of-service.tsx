@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { useTranslation } from '../lib/i18n';
 
 export const metadata = {
   title: 'Terms of Service - Flexy HRM',
@@ -6,6 +7,8 @@ export const metadata = {
 };
 
 export default function TermsOfServicePage() {
+  const { t } = useTranslation();
+
   return (
     <main className="min-h-screen bg-white">
       <section className="py-16 lg:py-24 bg-gradient-to-b from-blue-50 to-white">
@@ -22,7 +25,7 @@ export default function TermsOfServicePage() {
           <div className="prose prose-lg max-w-none text-gray-600">
             <h2 className="text-2xl font-bold text-gray-900 mb-4">1. Pengantar</h2>
             <p className="mb-6">
-              Selamat datang di Flexy HRMS ('kami', 'kita', 'kita'). Layanan ini ditawarkan oleh Flexy HRM. Syarat dan Ketentuan ini mengatur penggunaan layanan kami. Silakan baca seksajian ini sebelum menggunakan layanan kami.
+              Selamat datang di Flexy HRMS ('kami', 'kita', 'kita'). Layanan ini ditawarkan oleh Flexy HRM. Syarat dan Ketentuan ini mengatur penggunaan layanan kami.
             </p>
 
             <h2 className="text-2xl font-bold text-gray-900 mb-4">2. Definisi</h2>

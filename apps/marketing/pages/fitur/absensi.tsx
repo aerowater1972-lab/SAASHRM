@@ -1,4 +1,4 @@
-import Link from 'next/link';
+﻿import Link from 'next/link';
 
 export const metadata = {
   title: 'Absensi & Kehadiran - Flexy HRM',
@@ -40,14 +40,26 @@ export default function AbsensiPage() {
                 </li>
               </ul>
             </div>
-            <div className="bg-gray-100 rounded-2xl p-8 aspect-video flex items-center justify-center">
-              <span className="text-gray-400">[Screenshot Absensi Mobile]</span>
+            <div className="relative">
+              <img
+                src="/screenshot-absensi-liveness.svg"
+                alt="Tampilan verifikasi liveness dan clock-in karyawan di Flexy HRM"
+                width={720}
+                height={480}
+                className="w-full h-auto rounded-2xl border border-gray-200 shadow-xl bg-gray-50"
+              />
             </div>
           </div>
 
           <div className="grid lg:grid-cols-2 gap-12 items-center mb-16">
-            <div className="bg-gray-100 rounded-2xl p-8 aspect-video flex items-center justify-center order-2 lg:order-1">
-              <span className="text-gray-400">[Screenshot Anti fake-GPS]</span>
+            <div className="relative order-2 lg:order-1">
+              <img
+                src="/screenshot-absensi-geofence.svg"
+                alt="Peta geofence dan validasi lokasi absensi di server"
+                width={720}
+                height={480}
+                className="w-full h-auto rounded-2xl border border-gray-200 shadow-xl bg-gray-50"
+              />
             </div>
             <div className="order-1 lg:order-2">
               <h2 className="text-2xl font-bold text-gray-900 mb-4">Anti fake-GPS</h2>
@@ -96,8 +108,14 @@ export default function AbsensiPage() {
                 </li>
               </ul>
             </div>
-            <div className="bg-gray-100 rounded-2xl p-8 aspect-video flex items-center justify-center">
-              <span className="text-gray-400">[Screenshot Shift Management]</span>
+            <div className="relative">
+              <img
+                src="/screenshot-absensi-shift.svg"
+                alt="Jadwal shift mingguan dan lembur karyawan di Flexy HRM"
+                width={720}
+                height={480}
+                className="w-full h-auto rounded-2xl border border-gray-200 shadow-xl bg-gray-50"
+              />
             </div>
           </div>
 

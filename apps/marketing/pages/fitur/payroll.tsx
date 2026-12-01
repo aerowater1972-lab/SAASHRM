@@ -1,4 +1,4 @@
-import Link from 'next/link';
+﻿import Link from 'next/link';
 
 export const metadata = {
   title: 'Payroll & Pajak - Flexy HRM',
@@ -40,14 +40,26 @@ export default function PayrollPage() {
                 </li>
               </ul>
             </div>
-            <div className="bg-gray-100 rounded-2xl p-8 aspect-video flex items-center justify-center">
-              <span className="text-gray-400">[Screenshot e-Bupot]</span>
+            <div className="relative">
+              <img
+                src="/screenshot-payroll-run.svg"
+                alt="Ringkasan proses payroll bulanan beserta rincian gaji karyawan"
+                width={720}
+                height={480}
+                className="w-full h-auto rounded-2xl border border-gray-200 shadow-xl bg-gray-50"
+              />
             </div>
           </div>
 
           <div className="grid lg:grid-cols-2 gap-12 items-center mb-16">
-            <div className="bg-gray-100 rounded-2xl p-8 aspect-video flex items-center justify-center order-2 lg:order-1">
-              <span className="text-gray-400">[Screenshot Kalkulator PPh 21]</span>
+            <div className="relative order-2 lg:order-1">
+              <img
+                src="/screenshot-payroll-pph21.svg"
+                alt="Kalkulator PPh 21 metode TER beserta rincian potongan pajak"
+                width={720}
+                height={480}
+                className="w-full h-auto rounded-2xl border border-gray-200 shadow-xl bg-gray-50"
+              />
             </div>
             <div className="order-1 lg:order-2">
               <h2 className="text-2xl font-bold text-gray-900 mb-4">Kalkulator PPh 21 (TER)</h2>
@@ -79,8 +91,14 @@ export default function PayrollPage() {
                 </li>
               </ul>
             </div>
-            <div className="bg-gray-100 rounded-2xl p-8 aspect-video flex items-center justify-center">
-              <span className="text-gray-400">[Screenshot UMK/UMP]</span>
+            <div className="relative">
+              <img
+                src="/screenshot-payroll-umk.svg"
+                alt="Pemeriksaan kepatuhan gaji terhadap UMK per lokasi kerja"
+                width={720}
+                height={480}
+                className="w-full h-auto rounded-2xl border border-gray-200 shadow-xl bg-gray-50"
+              />
             </div>
           </div>
 

@@ -17,6 +17,18 @@ export default function PerformancePage() {
         </div>
       </section>
 
+      <section className="pt-4 pb-8">
+        <div className="container-max">
+          <img
+            src="/screenshot-performance.svg"
+            alt="9-box matrix dan progres review cycle performance karyawan"
+            width={720}
+            height={480}
+            className="w-full h-auto rounded-2xl border border-gray-200 shadow-xl bg-gray-50"
+          />
+        </div>
+      </section>
+
       <section className="section-padding">
         <div className="container-max">
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">

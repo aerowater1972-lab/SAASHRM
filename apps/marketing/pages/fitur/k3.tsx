@@ -17,6 +17,18 @@ export default function K3Page() {
         </div>
       </section>
 
+      <section className="pt-4 pb-8">
+        <div className="container-max">
+          <img
+            src="/screenshot-k3.svg"
+            alt="Dashboard K3 menampilkan insiden kerja, kepatuhan APD, dan LKS Bipartit"
+            width={720}
+            height={480}
+            className="w-full h-auto rounded-2xl border border-gray-200 shadow-xl bg-gray-50"
+          />
+        </div>
+      </section>
+
       <section className="section-padding">
         <div className="container-max">
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">

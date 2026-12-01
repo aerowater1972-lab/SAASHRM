@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { useTranslation } from '../lib/i18n';
 
 export const metadata = {
   title: 'Cookie Policy - Flexy HRM',
@@ -6,6 +7,8 @@ export const metadata = {
 };
 
 export default function CookiePolicyPage() {
+  const { t } = useTranslation();
+
   return (
     <main className="min-h-screen bg-white">
       <section className="py-16 lg:py-24 bg-gradient-to-b from-blue-50 to-white">

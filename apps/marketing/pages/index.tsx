@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslation } from '../lib/i18n';
 
@@ -8,7 +7,7 @@ export const metadata = {
   openGraph: {
     title: 'Flexy HRM - HRM Multi-Tenant untuk Kompliance Indonesia',
     description: 'Anti fake-GPS + liveness backend, e-Bupot PPh 21 otomatis, UMK/UMP — skalasi dari 50 hingga 500+ karyawan',
-    images: ['/flexy-hrms-logo.png'],
+    images: ['/flexy-hrms-logo.svg'],
   },
 };
 
@@ -46,13 +45,12 @@ export default function Home() {
               </div>
             </div>
             <div className="relative">
-              <Image
-                src="/flexy-hrms-dashboard.png"
-                alt="Flexy HRMS Dashboard - Absensi, Payroll, Karyawan"
-                width={600}
-                height={400}
-                className="rounded-2xl shadow-2xl"
-                priority
+              <img
+                src="/flexy-hrms-dashboard.svg"
+                alt="Dashboard Flexy HRM menampilkan kehadiran, cuti, dan ringkasan payroll"
+                width={720}
+                height={480}
+                className="w-full h-auto rounded-2xl border border-blue-100 shadow-2xl bg-white"
               />
             </div>
           </div>
