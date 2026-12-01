@@ -15,15 +15,33 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [tenantInfo, setTenantInfo] = useState<any>(null);
+  const [checking, setChecking] = useState(false);
 
   const checkTenant = async (tenantSlug: string) => {
+    setChecking(true);
     try {
       const response = await fetch(`${API_BASE}/api/v1/auth/check-tenant?tenantId=${tenantSlug}`);
       const data = await response.json();
       setTenantInfo(data);
       return data;
     } catch {
+      setTenantInfo(null);
       return null;
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const handleSlugChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setSlug(value);
+    setError('');
+    setTenantInfo(null);
+
+    // Debounced tenant check
+    const cleanSlug = value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+    if (cleanSlug.length >= 3) {
+      await checkTenant(cleanSlug);
     }
   };
 
@@ -44,15 +62,21 @@ export default function LoginPage() {
       }
 
       // Validate tenant exists
-      const info = await checkTenant(cleanSlug);
+      const info = tenantInfo || await checkTenant(cleanSlug);
       if (!info || !info.exists) {
         setError('Tenant tidak ditemukan. Periksa slug Anda.');
         setLoading(false);
         return;
       }
 
-      if (info.status === 'SUSPENDED' || info.status === 'EXPIRED') {
-        setError('Tenant Anda dalam status ' + info.status + '. Hubungi administrator.');
+      if (info.status === 'SUSPENDED') {
+        setError('Tenant Anda dalam status SUSPENDED. Hubungi administrator.');
+        setLoading(false);
+        return;
+      }
+
+      if (info.status === 'EXPIRED') {
+        setError('Trial Anda telah berakhir. Upgrade ke paket berbayar untuk melanjutkan.');
         setLoading(false);
         return;
       }
@@ -66,6 +90,13 @@ export default function LoginPage() {
     } catch (err) {
       setError('Gagal mengarahkan ke login. Coba lagi.');
       setLoading(false);
+    }
+  };
+
+  const handleSSOLogin = () => {
+    const cleanSlug = slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+    if (cleanSlug.length >= 3) {
+      window.location.href = `https://${cleanSlug}.flexy-hrms.com/sso/login`;
     }
   };
 
@@ -90,7 +121,7 @@ export default function LoginPage() {
                     type="text"
                     required
                     value={slug}
-                    onChange={(e) => setSlug(e.target.value)}
+                    onChange={handleSlugChange}
                     className="w-full rounded-xl border border-gray-200 px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                     placeholder="contoh-perusahaan"
                   />
@@ -98,23 +129,40 @@ export default function LoginPage() {
                     Contoh: <code className="bg-gray-100 px-1 rounded">ud-mitra-mandiri</code> atau <code className="bg-gray-100 px-1 rounded">mitra.flexy-hrms.com</code>
                   </p>
                 </div>
+                {checking && (
+                  <div className="text-sm text-gray-500 text-center">
+                    Mengecek tenant...
+                  </div>
+                )}
+                {tenantInfo && tenantInfo.exists && (
+                  <div className="p-3 bg-green-50 border border-green-200 rounded-xl text-green-600 text-sm">
+                    Tenant ditemukan: {tenantInfo.status}
+                    {tenantInfo.ssoEnabled && ' (SSO tersedia)'}
+                  </div>
+                )}
                 {error && (
                   <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm">
                     {error}
                   </div>
                 )}
-                {tenantInfo && tenantInfo.exists && tenantInfo.ssoEnabled && (
-                  <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-blue-600 text-sm">
-                    SSO SAML2 tersedia untuk tenant ini. Login akan menggunakan SSO.
-                  </div>
-                )}
                 <button
                   type="submit"
-                  disabled={loading || !slug.trim()}
+                  disabled={loading || !slug.trim() || checking}
                   className="w-full py-4 px-6 bg-blue-600 text-white font-semibold rounded-full hover:bg-blue-700 transition-colors shadow-lg shadow-blue-600/25 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {loading ? t('common.loading') : t('auth.login')}
                 </button>
+
+                {/* SSO SAML2 Button */}
+                {tenantInfo && tenantInfo.exists && tenantInfo.ssoEnabled && (
+                  <button
+                    type="button"
+                    onClick={handleSSOLogin}
+                    className="w-full py-4 px-6 border-2 border-blue-600 text-blue-600 font-semibold rounded-full hover:bg-blue-50 transition-colors"
+                  >
+                    Masuk dengan SSO SAML2
+                  </button>
+                )}
               </form>
               <div className="mt-6 pt-6 border-t border-gray-200 text-center">
                 <p className="text-sm text-gray-600">

@@ -60,58 +60,83 @@ export class OnboardingService {
       importedEmployees: [],
     };
 
-    // Validate and import each record
-    for (const record of records) {
+    // Pre-validate all records first (strict mode: all or nothing)
+    const validatedRecords: { record: Record<string, string>; employeeDto: CreateEmployeeDto; index: number }[] = [];
+    for (let i = 0; i < records.length; i++) {
+      const record = records[i];
+      const employeeDto: CreateEmployeeDto = {
+        fullName: record['fullName'] || record['nama'] || record['nama_lengkap'] || '',
+        email: record['email'] || record['email_kerja'] || '',
+        phone: record['phone'] || record['telepon'] || '',
+        gender: (record['gender'] || record['jenis_kelamin'] || 'MALE') as any,
+        maritalStatus: (record['maritalStatus'] || record['status_perkawinan'] || 'SINGLE') as any,
+        idCardNumber: record['idCardNumber'] || record['nik'] || '',
+        taxIdNumber: record['taxIdNumber'] || record['npwp'] || '',
+        address: record['address'] || record['alamat'] || '',
+        city: record['city'] || record['kota'] || '',
+        province: record['province'] || record['provinsi'] || '',
+        postalCode: record['postalCode'] || record['kode_pos'] || '',
+        startDate: record['startDate'] || record['tanggal_mulai'] || new Date().toISOString().split('T')[0],
+        employeeId: record['employeeId'] || record['id_karyawan'] || undefined,
+      };
+
+      if (!employeeDto.fullName || !employeeDto.email) {
+        results.errors.push(`Baris ${i + 2}: Nama dan email wajib diisi`);
+        results.skipped++;
+        if (strict) return results;
+        continue;
+      }
+
+      validatedRecords.push({ record, employeeDto, index: i });
+    }
+
+    // If strict mode and there are validation errors, don't create any
+    if (strict && results.errors.length > 0) {
+      return results;
+    }
+
+    // Create employees
+    if (strict) {
+      // All or nothing: use Prisma transaction
       try {
-        // Map CSV columns to employee DTO
-        const employeeDto: CreateEmployeeDto = {
-          fullName: record['fullName'] || record['nama'] || record['nama_lengkap'] || '',
-          email: record['email'] || record['email_kerja'] || '',
-          phone: record['phone'] || record['telepon'] || '',
-          gender: (record['gender'] || record['jenis_kelamin'] || 'MALE') as any,
-          maritalStatus: (record['maritalStatus'] || record['status_perkawinan'] || 'SINGLE') as any,
-          idCardNumber: record['idCardNumber'] || record['nik'] || '',
-          taxIdNumber: record['taxIdNumber'] || record['npwp'] || '',
-          address: record['address'] || record['alamat'] || '',
-          city: record['city'] || record['kota'] || '',
-          province: record['province'] || record['provinsi'] || '',
-          postalCode: record['postalCode'] || record['kode_pos'] || '',
-          startDate: record['startDate'] || record['tanggal_mulai'] || new Date().toISOString().split('T')[0],
-          employeeId: record['employeeId'] || record['id_karyawan'] || undefined,
-        };
+        await this.prisma.$transaction(async (tx) => {
+          for (const { employeeDto, index } of validatedRecords) {
+            // Check quota
+            await this.billingService.assertEmployeeQuota(tenantId);
 
-        // Validate required fields
-        if (!employeeDto.fullName || !employeeDto.email) {
-          results.errors.push(`Baris ${records.indexOf(record) + 2}: Nama dan email wajib diisi`);
-          results.skipped++;
-          if (strict) return results; // Stop on first error in strict mode
-          continue;
-        }
-
-        // Check quota
-        try {
-          await this.billingService.assertEmployeeQuota(tenantId);
-        } catch (error) {
-          results.errors.push(`Baris ${records.indexOf(record) + 2}: Kuota karyawan tercapai`);
-          results.skipped++;
-          if (strict) return results; // Stop on first error in strict mode
-          continue;
-        }
-
-        // Create employee
-        const created = await this.employeeService.create(tenantId, employeeDto);
-
-        results.success++;
-        results.importedEmployees.push({
-          employeeId: created.id,
-          fullName: created.fullName,
-          email: created.email,
-          status: created.status,
+            const created = await this.employeeService.create(tenantId, employeeDto);
+            results.success++;
+            results.importedEmployees.push({
+              employeeId: created.id,
+              fullName: created.fullName,
+              email: created.email,
+              status: created.status,
+            });
+          }
         });
       } catch (error) {
-        results.errors.push(`Baris ${records.indexOf(record) + 2}: ${(error as Error).message}`);
-        results.skipped++;
-        if (strict) return results; // Stop on first error in strict mode
+        results.errors.push(`Transaksi gagal: ${(error as Error).message}`);
+        results.skipped += validatedRecords.length - results.success;
+        results.success = 0;
+        results.importedEmployees = [];
+      }
+    } else {
+      // Non-strict: create one by one, track errors
+      for (const { employeeDto, index } of validatedRecords) {
+        try {
+          await this.billingService.assertEmployeeQuota(tenantId);
+          const created = await this.employeeService.create(tenantId, employeeDto);
+          results.success++;
+          results.importedEmployees.push({
+            employeeId: created.id,
+            fullName: created.fullName,
+            email: created.email,
+            status: created.status,
+          });
+        } catch (error) {
+          results.errors.push(`Baris ${index + 2}: ${(error as Error).message}`);
+          results.skipped++;
+        }
       }
     }
 
