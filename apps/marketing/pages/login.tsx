@@ -7,11 +7,25 @@ export const metadata = {
   description: 'Masuk ke Flexy HRMS dengan slug tenant Anda.',
 };
 
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+
 export default function LoginPage() {
   const { t } = useTranslation();
   const [slug, setSlug] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [tenantInfo, setTenantInfo] = useState<any>(null);
+
+  const checkTenant = async (tenantSlug: string) => {
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/auth/check-tenant?tenantId=${tenantSlug}`);
+      const data = await response.json();
+      setTenantInfo(data);
+      return data;
+    } catch {
+      return null;
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,7 +43,26 @@ export default function LoginPage() {
         return;
       }
 
-      window.location.href = `https://${cleanSlug}.flexy-hrms.com/login`;
+      // Validate tenant exists
+      const info = await checkTenant(cleanSlug);
+      if (!info || !info.exists) {
+        setError('Tenant tidak ditemukan. Periksa slug Anda.');
+        setLoading(false);
+        return;
+      }
+
+      if (info.status === 'SUSPENDED' || info.status === 'EXPIRED') {
+        setError('Tenant Anda dalam status ' + info.status + '. Hubungi administrator.');
+        setLoading(false);
+        return;
+      }
+
+      // Redirect to login (or SSO if enabled)
+      if (info.ssoEnabled) {
+        window.location.href = `https://${cleanSlug}.flexy-hrms.com/sso/login`;
+      } else {
+        window.location.href = `https://${cleanSlug}.flexy-hrms.com/login`;
+      }
     } catch (err) {
       setError('Gagal mengarahkan ke login. Coba lagi.');
       setLoading(false);
@@ -68,6 +101,11 @@ export default function LoginPage() {
                 {error && (
                   <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm">
                     {error}
+                  </div>
+                )}
+                {tenantInfo && tenantInfo.exists && tenantInfo.ssoEnabled && (
+                  <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-blue-600 text-sm">
+                    SSO SAML2 tersedia untuk tenant ini. Login akan menggunakan SSO.
                   </div>
                 )}
                 <button

@@ -60,17 +60,19 @@ export class TrialLifecycleCron implements OnModuleInit {
       }
 
       if (reminderType) {
-        // Check if job already exists (idempotency)
+        // Check if job already exists (idempotency) - use simple equality check
         const existingJob = await this.prisma.jobQueue.findFirst({
           where: {
             queue: 'events',
             name: 'trial-lifecycle',
-            payload: { path: ['tenantId'], equals: trial.tenantId } as any,
             status: { in: ['PENDING', 'PROCESSING'] },
           },
         });
 
-        if (!existingJob) {
+        // Additional check: verify payload matches this tenant
+        const isDuplicate = existingJob && (existingJob.payload as any)?.tenantId === trial.tenantId;
+
+        if (!isDuplicate) {
           await this.jobQueue.add('events', 'trial-lifecycle', {
             tenantId: trial.tenantId,
             subscriptionId: trial.id,

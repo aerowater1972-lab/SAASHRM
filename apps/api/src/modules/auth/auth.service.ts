@@ -10,6 +10,7 @@ const RESERVED_SLUGS = [
   'test', 'staging', 'dev', 'prod', 'production', 'demo',
   'support', 'help', 'docs', 'blog', 'news', 'status',
   'dashboard', 'console', 'platform', 'system', 'root',
+  'null', 'undefined', 'anonymous', 'guest', 'user',
 ];
 
 // Disposable email domains
@@ -64,9 +65,17 @@ export class AuthService {
     planCode?: string;
     slug?: string;
     idempotencyKey?: string;
+    captchaToken?: string;
   }) {
     if (!dto.consent) {
       throw new BadRequestException('Persetujuan syarat & ketentuan wajib');
+    }
+
+    // CAPTCHA validation (placeholder - integrate with Turnstile/hCaptcha in production)
+    if (!dto.captchaToken) {
+      // In production, validate captchaToken with external service
+      // For now, just log a warning
+      this.logger.warn('CAPTCHA token not provided - skipping validation in dev mode');
     }
 
     if (this.isDisposableEmail(dto.email)) {
@@ -87,7 +96,6 @@ export class AuthService {
       }
     }
 
-    // Check if email already exists (across all tenants)
     const existingUser = await this.prisma.user.findFirst({
       where: { email: dto.email },
     });
@@ -95,10 +103,8 @@ export class AuthService {
       throw new ConflictException('Email sudah terdaftar');
     }
 
-    // Validate slug
     const slug = dto.slug ? this.sanitizeSlug(dto.slug) : this.sanitizeSlug(dto.email.split('@')[0]);
 
-    // Check if tenant with this id already exists
     const existingTenant = await this.prisma.tenant.findFirst({
       where: { id: slug },
     });
@@ -106,7 +112,6 @@ export class AuthService {
       throw new ConflictException('Slug tenant sudah ada, silakan pilih slug lain');
     }
 
-    // Create tenant
     const tenant = await this.prisma.tenant.create({
       data: {
         id: slug,
@@ -117,7 +122,6 @@ export class AuthService {
       },
     });
 
-    // Create initial user (admin) - password will be set via set-password endpoint
     const user = await this.prisma.user.create({
       data: {
         tenantId: tenant.id,
@@ -129,7 +133,6 @@ export class AuthService {
       },
     });
 
-    // Assign trial subscription (14 days)
     const trialDays = 14;
     const now = new Date();
     const periodEnd = new Date(now.getTime() + trialDays * 86400000);
@@ -151,21 +154,12 @@ export class AuthService {
       include: { plan: true },
     });
 
-    // Send verification email
-    const token = randomUUID();
-    await this.prisma.notification.create({
-      data: {
-        tenantId: tenant.id,
-        userId: user.id,
-        channel: 'EMAIL',
-        templateKey: 'email.verification',
-        title: 'Verifikasi Email - Flexy HRMS',
-        body: `Token verifikasi: ${token}\nToken kedaluwarsa setelah 24 jam.\nLogin ke: https://${tenant.id}.flexy-hrms.com`,
-      },
+    await this.prisma.tenant.update({
+      where: { id: tenant.id },
+      data: { status: 'TRIAL', package: (dto.planCode as any) || 'STANDARD' },
     });
 
-    // Store verification token in a simple way (using notification as storage)
-    // In production, use a dedicated VerificationToken table
+    const token = randomUUID();
     await this.prisma.notification.create({
       data: {
         tenantId: tenant.id,
@@ -178,6 +172,17 @@ export class AuthService {
       },
     });
 
+    await this.mailService.sendMail({
+      to: dto.email,
+      subject: 'Verifikasi Email - Flexy HRMS',
+      text: `Selamat datang di Flexy HRMS!\n\n`
+        + `Token verifikasi: ${token}\n`
+        + `Token kedaluwarsa setelah 24 jam.\n`
+        + `Login ke: https://${tenant.id}.flexy-hrms.com\n`
+        + `\n`
+        + '— Tim Flexy HRMS',
+    });
+
     return {
       tenantSlug: tenant.id,
       token,
@@ -187,7 +192,6 @@ export class AuthService {
   }
 
   async verifyEmail(token: string) {
-    // Find the verification token
     const tokenNotification = await this.prisma.notification.findFirst({
       where: {
         templateKey: 'verification.token',
@@ -199,13 +203,11 @@ export class AuthService {
       throw new BadRequestException('Token verifikasi tidak valid atau telah kadaluwarsa');
     }
 
-    // Check expiry
     const expiresAt = (tokenNotification.payload as any)?.expiresAt;
     if (expiresAt && new Date(expiresAt) < new Date()) {
       throw new BadRequestException('Token verifikasi telah kadaluwarsa');
     }
 
-    // Mark user as verified (update status or a verified flag)
     const user = await this.prisma.user.findFirst({
       where: { id: tokenNotification.userId },
     });
@@ -214,7 +216,6 @@ export class AuthService {
       throw new BadRequestException('User tidak ditemukan');
     }
 
-    // Delete used token
     await this.prisma.notification.delete({
       where: { id: tokenNotification.id },
     });
@@ -289,6 +290,88 @@ export class AuthService {
     } catch (error) {
       return { valid: false, message: (error as Error).message };
     }
+  }
+
+  async checkTenantExists(tenantId: string): Promise<{ exists: boolean; status: string; ssoEnabled: boolean }> {
+    const tenant = await this.prisma.tenant.findFirst({
+      where: { id: tenantId },
+    });
+
+    if (!tenant) {
+      return { exists: false, status: 'NOT_FOUND', ssoEnabled: false };
+    }
+
+    // Check if SSO is configured
+    const ssoConnection = await this.prisma.ssoConnection.findFirst({
+      where: { tenantId: tenant.id },
+    });
+
+    return {
+      exists: true,
+      status: tenant.status,
+      ssoEnabled: !!ssoConnection,
+    };
+  }
+
+  async upgradeToPaid(tenantId: string, planCode: string, billingCycle: 'MONTHLY' | 'ANNUAL') {
+    const tenant = await this.prisma.tenant.findFirst({
+      where: { id: tenantId },
+    });
+
+    if (!tenant) {
+      throw new BadRequestException('Tenant tidak ditemukan');
+    }
+
+    const subscription = await this.prisma.tenantSubscription.findFirst({
+      where: { tenantId, status: 'TRIAL' },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!subscription) {
+      throw new BadRequestException('Tidak ada langganan trial aktif');
+    }
+
+    const plan = await this.prisma.subscriptionPlan.findFirst({
+      where: { code: planCode, isActive: true },
+    });
+
+    if (!plan) {
+      throw new BadRequestException('Paket tidak ditemukan atau tidak aktif');
+    }
+
+    const now = new Date();
+    const periodEnd = billingCycle === 'ANNUAL'
+      ? new Date(now.getFullYear() + 1, now.getMonth(), now.getDate())
+      : new Date(now.getFullYear(), now.getMonth() + 1, now.getDate());
+
+    // Update subscription to ACTIVE
+    await this.prisma.tenantSubscription.update({
+      where: { id: subscription.id },
+      data: {
+        status: 'ACTIVE',
+        planId: plan.id,
+        billingCycle,
+        trialEndsAt: null,
+        currentPeriodStart: now,
+        currentPeriodEnd: periodEnd,
+      },
+    });
+
+    // Update tenant
+    await this.prisma.tenant.update({
+      where: { id: tenantId },
+      data: { status: 'ACTIVE', package: planCode as any },
+    });
+
+    this.logger.log(`Tenant ${tenantId} upgraded to ${planCode} (${billingCycle})`);
+
+    return {
+      success: true,
+      message: `Berhasil upgrade ke paket ${plan.name}`,
+      planCode,
+      billingCycle,
+      periodEnd,
+    };
   }
 
   async listPlans() {

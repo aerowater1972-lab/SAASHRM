@@ -29,6 +29,7 @@ export class AuthController {
     planCode?: string;
     slug?: string;
     idempotencyKey?: string;
+    captchaToken?: string;
   }) {
     return this.authService.signup(dto);
   }
@@ -57,9 +58,20 @@ export class AuthController {
     return this.authService.validateSlug(slug);
   }
 
+  @Get('check-tenant')
+  @Public()
+  async checkTenant(@Query('tenantId') tenantId: string) {
+    return this.authService.checkTenantExists(tenantId);
+  }
+
   @Get('plans')
   @Public()
   async listPlans() {
     return this.authService.listPlans();
+  }
+
+  @Post('upgrade')
+  async upgrade(@Body() dto: { tenantId: string; planCode: string; billingCycle: 'MONTHLY' | 'ANNUAL' }) {
+    return this.authService.upgradeToPaid(dto.tenantId, dto.planCode, dto.billingCycle);
   }
 }

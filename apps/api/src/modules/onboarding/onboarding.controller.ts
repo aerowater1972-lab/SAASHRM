@@ -27,13 +27,14 @@ export class OnboardingController {
   @Permissions('employee:create')
   async importEmployees(
     @TenantId() tenantId: string,
-    @Body() dto: { csvContent: string; defaultDepartment?: string; defaultPosition?: string },
+    @Body() dto: { csvContent: string; defaultDepartment?: string; defaultPosition?: string; strict?: boolean },
   ) {
     return await this.onboardingService.importEmployeesFromCsv({
       tenantId,
       csvContent: dto.csvContent,
       defaultDepartment: dto.defaultDepartment,
       defaultPosition: dto.defaultPosition,
+      strict: dto.strict,
     });
   }
 

@@ -40,7 +40,7 @@ export class OnboardingService {
    * Parse CSV and bulk import employees
    */
   async importEmployeesFromCsv(dto: ImportEmployeeCsvDto): Promise<ImportResult> {
-    const { tenantId, csvContent, defaultDepartment, defaultPosition } = dto;
+    const { tenantId, csvContent, defaultDepartment, defaultPosition, strict = false } = dto;
 
     // Decode base64 CSV
     const csvText = Buffer.from(csvContent, 'base64').toString('utf-8');
@@ -84,6 +84,7 @@ export class OnboardingService {
         if (!employeeDto.fullName || !employeeDto.email) {
           results.errors.push(`Baris ${records.indexOf(record) + 2}: Nama dan email wajib diisi`);
           results.skipped++;
+          if (strict) return results; // Stop on first error in strict mode
           continue;
         }
 
@@ -93,6 +94,7 @@ export class OnboardingService {
         } catch (error) {
           results.errors.push(`Baris ${records.indexOf(record) + 2}: Kuota karyawan tercapai`);
           results.skipped++;
+          if (strict) return results; // Stop on first error in strict mode
           continue;
         }
 
@@ -109,6 +111,7 @@ export class OnboardingService {
       } catch (error) {
         results.errors.push(`Baris ${records.indexOf(record) + 2}: ${(error as Error).message}`);
         results.skipped++;
+        if (strict) return results; // Stop on first error in strict mode
       }
     }
 

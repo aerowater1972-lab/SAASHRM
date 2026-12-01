@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { useTranslation } from '../lib/i18n';
 
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+
 export const metadata = {
   title: 'Harga - Flexy HRM',
   description: 'Paket langganan Flexy HRM: Basic, Pro, Premium — per karyawan per bulan.',
@@ -15,41 +17,34 @@ export default function HargaPage() {
   useEffect(() => {
     const fetchPlans = async () => {
       try {
-        const mockPlans = [
-          {
-            id: 'basic',
-            name: 'Basic',
-            code: 'STANDARD',
-            priceMonthly: 50000,
-            priceAnnual: 500000,
-            maxEmployees: 50,
-            features: ['Absensi & Kehadiran', 'Dasbor Karyawan', 'Lembur PP 35/2021'],
-            popular: false,
-          },
-          {
-            id: 'pro',
-            name: 'Pro',
-            code: 'PROFESSIONAL',
-            priceMonthly: 100000,
-            priceAnnual: 1000000,
-            maxEmployees: 200,
-            features: ['Absensi & Kehadiran', 'Payroll & Pajak', 'e-Bupot PPh 21', 'UMK/MP'],
-            popular: true,
-          },
-          {
-            id: 'premium',
-            name: 'Premium',
-            code: 'ENTERPRISE',
-            priceMonthly: 150000,
-            priceAnnual: 1500000,
-            maxEmployees: 500,
-            features: ['Absensi & Kehadiran', 'Payroll & Pajak', 'e-Bupot PPh 21', 'UMK/MP', 'SSO SAML2', 'Dukungan Penuh'],
-            popular: false,
-          },
-        ];
-        setPlans(mockPlans);
+        // Read plans from API publik read-only (single source of truth)
+        const response = await fetch(`${API_BASE}/api/v1/auth/plans`);
+        if (response.ok) {
+          const data = await response.json();
+          setPlans(data.map((p: any) => ({
+            ...p,
+            popular: p.code === 'PROFESSIONAL',
+            features: p.code === 'STANDARD' 
+              ? ['Absensi & Kehadiran', 'Dasbor Karyawan', 'Lembur PP 35/2021']
+              : p.code === 'PROFESSIONAL'
+              ? ['Absensi & Kehadiran', 'Payroll & Pajak', 'e-Bupot PPh 21', 'UMK/MP']
+              : ['Absensi & Kehadiran', 'Payroll & Pajak', 'e-Bupot PPh 21', 'UMK/MP', 'SSO SAML2', 'Dukungan Penuh'],
+          })));
+        } else {
+          // Fallback to mock data
+          setPlans([
+            { id: 'basic', name: 'Basic', code: 'STANDARD', priceMonthly: 50000, priceAnnual: 500000, maxEmployees: 50, features: ['Absensi & Kehadiran', 'Dasbor Karyawan', 'Lembur PP 35/2021'], popular: false },
+            { id: 'pro', name: 'Pro', code: 'PROFESSIONAL', priceMonthly: 100000, priceAnnual: 1000000, maxEmployees: 200, features: ['Absensi & Kehadiran', 'Payroll & Pajak', 'e-Bupot PPh 21', 'UMK/MP'], popular: true },
+            { id: 'premium', name: 'Premium', code: 'ENTERPRISE', priceMonthly: 150000, priceAnnual: 1500000, maxEmployees: 500, features: ['Absensi & Kehadiran', 'Payroll & Pajak', 'e-Bupot PPh 21', 'UMK/MP', 'SSO SAML2', 'Dukungan Penuh'], popular: false },
+          ]);
+        }
       } catch (error) {
         console.error('Gagal memuat paket:', error);
+        setPlans([
+          { id: 'basic', name: 'Basic', code: 'STANDARD', priceMonthly: 50000, priceAnnual: 500000, maxEmployees: 50, features: ['Absensi & Kehadiran', 'Dasbor Karyawan', 'Lembur PP 35/2021'], popular: false },
+          { id: 'pro', name: 'Pro', code: 'PROFESSIONAL', priceMonthly: 100000, priceAnnual: 1000000, maxEmployees: 200, features: ['Absensi & Kehadiran', 'Payroll & Pajak', 'e-Bupot PPh 21', 'UMK/MP'], popular: true },
+          { id: 'premium', name: 'Premium', code: 'ENTERPRISE', priceMonthly: 150000, priceAnnual: 1500000, maxEmployees: 500, features: ['Absensi & Kehadiran', 'Payroll & Pajak', 'e-Bupot PPh 21', 'UMK/MP', 'SSO SAML2', 'Dukungan Penuh'], popular: false },
+        ]);
       } finally {
         setLoading(false);
       }

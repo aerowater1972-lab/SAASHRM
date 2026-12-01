@@ -3,6 +3,7 @@ export interface ImportEmployeeCsvDto {
   csvContent: string; // base64 encoded CSV
   defaultDepartment?: string;
   defaultPosition?: string;
+  strict?: boolean; // If true, all-or-nothing (stop on first error)
 }
 
 export interface ImportResult {
