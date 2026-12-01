@@ -80,6 +80,17 @@ export class PayrollEventConsumer implements JobHandler, OnModuleInit {
   }
 
   private async handleLoanInstallmentDue(tenantId: string, payload: any) {
+    // Check if loan is already paid off
+    const loan = await this.prisma.loan.findFirst({
+      where: { id: payload.loanId, tenantId },
+      select: { remainingBalance: true, status: true },
+    });
+
+    if (!loan || Number(loan.remainingBalance) <= 0 || loan.status !== 'APPROVED') {
+      this.logger.log(`Loan ${payload.loanId} already paid off or not active, skipping deduction`);
+      return;
+    }
+
     await this.adjustments.create({
       tenantId,
       employeeId: payload.employeeId,
@@ -89,6 +100,24 @@ export class PayrollEventConsumer implements JobHandler, OnModuleInit {
       amount: Number(payload.installmentAmount || 0),
       description: 'Loan installment deduction',
     });
+
+    // Update remaining balance and mark installment as paid
+    const newBalance = Math.max(0, Number(loan.remainingBalance) - Number(payload.installmentAmount || 0));
+    await this.prisma.loan.update({
+      where: { id: payload.loanId },
+      data: {
+        remainingBalance: newBalance,
+        status: newBalance <= 0 ? 'COMPLETED' : 'APPROVED',
+      },
+    });
+
+    // Mark the installment as paid
+    await this.prisma.loanInstallment.updateMany({
+      where: { loanId: payload.loanId, periodName: payload.period, status: 'PENDING' },
+      data: { status: 'PAID', paidAt: new Date() },
+    });
+
+    this.logger.log(`Loan ${payload.loanId}: installment paid, remaining balance: ${newBalance}`);
   }
 
   private async handleBenefitChanged(tenantId: string, payload: any) {
