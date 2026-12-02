@@ -26,6 +26,7 @@
     "db:migrate": "prisma migrate dev --schema=packages/database/schema.prisma",
     "db:push": "prisma db push --schema=packages/database/schema.prisma",
     "db:seed": "node scripts/seed.js",
+    "db:seed:demo": "node scripts/seed-demo-tenants.js",
     "db:studio": "prisma studio --schema=packages/database/schema.prisma",
     "contract": "node scripts/check-api-contract.js",
     "postinstall": "npm run db:generate"
