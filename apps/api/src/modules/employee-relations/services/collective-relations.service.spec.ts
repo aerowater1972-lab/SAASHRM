@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { CollectiveRelationsService } from './collective-relations.service';
 import { PrismaService } from '@common/prisma/prisma.service';
+import { NotificationService } from '@modules/shared/notification/notification.service';
 
 describe('CollectiveRelationsService', () => {
   let svc: CollectiveRelationsService;
@@ -18,6 +19,7 @@ describe('CollectiveRelationsService', () => {
       providers: [
         CollectiveRelationsService,
         { provide: PrismaService, useValue: mockPrisma },
+        { provide: NotificationService, useValue: { send: jest.fn().mockResolvedValue(undefined) } },
       ],
     }).compile();
 

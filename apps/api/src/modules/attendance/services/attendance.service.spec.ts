@@ -12,6 +12,7 @@ import { OvertimeService } from './overtime.service';
 import { BiometricService } from './biometric.service';
 import { LivenessService } from './liveness.service';
 import { QrTokenService } from './qr-token.service';
+import { LiveTrackingService } from './live-tracking.service';
 import { PushNotificationService } from '@modules/shared/notification/push-notification.service';
 import { AttendanceStatus } from '@prisma/client';
 
@@ -138,6 +139,7 @@ describe('AttendanceService', () => {
         { provide: BiometricService, useValue: mockBiometricService },
         { provide: LivenessService, useValue: mockLivenessService },
         { provide: QrTokenService, useValue: mockQrTokenService },
+        { provide: LiveTrackingService, useValue: { getTerritoryForEmployee: jest.fn().mockResolvedValue(null) } },
         { provide: PushNotificationService, useValue: mockPushNotificationService },
       ],
     }).compile();

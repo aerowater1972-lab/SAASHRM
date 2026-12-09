@@ -2,6 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { EmployeeRelationsService } from './employee-relations.service';
 import { PrismaService } from '@common/prisma/prisma.service';
+import { EventBusService } from '@modules/shared/events/event-bus.service';
+import { NotificationService } from '@modules/shared/notification/notification.service';
 import { SpLevel, DisciplinaryStatus, PpeStatus } from '@prisma/client';
 
 describe('EmployeeRelationsService', () => {
@@ -24,6 +26,8 @@ describe('EmployeeRelationsService', () => {
       providers: [
         EmployeeRelationsService,
         { provide: PrismaService, useValue: mockPrisma },
+        { provide: EventBusService, useValue: { publishTypedViaOutbox: jest.fn().mockResolvedValue(undefined) } },
+        { provide: NotificationService, useValue: { send: jest.fn().mockResolvedValue(undefined) } },
       ],
     }).compile();
 

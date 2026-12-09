@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cipheriv, createDecipheriv, createCipheriv, randomBytes } from 'crypto';
+import { Cipheriv, createDecipheriv, createCipheriv, pbkdf2Sync, randomBytes } from 'crypto';
 
 // Biometric template types
 export enum BiometricType {
@@ -48,8 +48,7 @@ export class BiometricCryptoService {
       // Create a second cipher to get the auth tag
       const cipher2 = createCipheriv('aes-256-gcm', randomBytes(this.keyLength), iv);
       encrypted = Buffer.concat([cipher2.update(templateBuffer), cipher2.final()]);
-      // @ts-ignore - setAuthTag may not be in type definitions but exists at runtime
-      ;(cipher2 as any).setAuthTag(cipher2.getAuthTag());
+      (cipher2 as any).setAuthTag(cipher2.getAuthTag());
 
       this.logger.debug(
         `Encrypted biometric template for keyId=${keyId}, size=${templateBuffer.length} bytes`,
@@ -79,11 +78,10 @@ export class BiometricCryptoService {
 
       // Create decipher with AES-256-GCM
       const decipher = createDecipheriv(algorithm, this.getKeyFromKms(keyId), iv);
-      // @ts-ignore - setAuthTag may not be in type definitions but exists at runtime
-      ;(decipher as any).setAuthTag(authTag);
+      (decipher as any).setAuthTag(authTag);
 
       // Decrypt the template
-      let decrypted = Buffer.concat([decipher.update(ct), decipher.final()]);
+      const decrypted = Buffer.concat([decipher.update(ct), decipher.final()]);
 
       this.logger.debug(
         `Decrypted biometric template for keyId=${keyId}, size=${decrypted.length} bytes`,
@@ -108,8 +106,7 @@ export class BiometricCryptoService {
     // In production: await kmsClient.send(new UnwrapKeyCommand({...}))
     // For now, derive a key from the keyId using PBKDF2 or similar
     // This is NOT secure for production - just for demonstration
-    const crypto = require('crypto');
-    const key = crypto.pbkdf2Sync(keyId, 'flexy-hrms-biometric-salt', 100000, this.keyLength, 'sha256');
+    const key = pbkdf2Sync(keyId, 'flexy-hrms-biometric-salt', 100000, this.keyLength, 'sha256');
     return key;
   }
 }

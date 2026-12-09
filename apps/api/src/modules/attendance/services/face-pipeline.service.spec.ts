@@ -22,6 +22,9 @@ describe('FacePipelineService - server-side liveness (P0 batch 2)', () => {
       employee: {
         findMany: jest.fn(() => Promise.resolve([])),
       },
+      tenant: {
+        findUnique: jest.fn(() => Promise.resolve(null)),
+      },
       faceLivenessSession: {
         create: jest.fn(({ data }: any) => {
           const id = `s-${store.sessions.size + 1}`;

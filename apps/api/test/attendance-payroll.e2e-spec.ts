@@ -75,7 +75,7 @@ describe('Epic 3 — attendance.period.closed -> payroll adjustments (e2e)', () 
       where: { employeeId, isActive: true },
       include: { grade: true },
     });
-    let grade =
+    const grade =
       (employment?.grade as any) && (employment!.grade as any).level > 0
         ? (employment!.grade as any)
         : (await prisma.grade.findFirst({ where: { tenantId: 'default' } })) ??

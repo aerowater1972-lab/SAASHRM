@@ -111,6 +111,9 @@ model Tenant {
   subscriptions             TenantSubscription[]
   invoices                  Invoice[]
   usageSnapshots            TenantUsageSnapshot[]
+  unionRegistries           UnionRegistry[]
+  unionOfficers             UnionOfficer[]
+  unionMembers              UnionMember[]
 }
 
 model TenantEntity {
@@ -726,6 +729,9 @@ model Employee {
   // Live tracking: wilayah kerja lapangan per karyawan
   fieldTerritories               FieldTerritory[]
   documentGenerations            DocumentGeneration[]
+  // Addendum Serikat Pekerja (labor union registry)
+  unionOfficers                  UnionOfficer[]
+  unionMembers                   UnionMember[]
 
   @@unique([tenantId, employeeId])
   @@unique([tenantId, email])
@@ -3164,6 +3170,7 @@ model ProvincialMinimumWage {
   id            String   @id @default(uuid())
   tenantId      String
   province      String
+  city          String? // null = UMP provinsi, terisi = UMK kota/kabupaten
   year          Int
   minimumWage   Decimal  @db.Decimal(18, 2)
   effectiveDate DateTime
@@ -3173,8 +3180,74 @@ model ProvincialMinimumWage {
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
-  @@unique([tenantId, province, year])
-  @@index([tenantId, province])
+  @@unique([tenantId, province, city, year])
+  @@index([tenantId, province, city])
+}
+
+// Addendum Serikat Pekerja: registry serikat, pengurus, dan anggota.
+model UnionRegistry {
+  id               String    @id @default(uuid())
+  tenantId         String
+  name             String
+  registrationNo   String
+  registrationDate DateTime
+  expiryDate       DateTime?
+  status           String    @default("ACTIVE") // ACTIVE | EXPIRED | SUSPENDED | DISSOLVED
+  address          String?
+  phone            String?
+  email            String?
+  website          String?
+  affiliation      String?
+  notes            String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  officers UnionOfficer[]
+  members  UnionMember[]
+
+  @@unique([tenantId, registrationNo])
+  @@index([tenantId, status])
+}
+
+model UnionOfficer {
+  id            String    @id @default(uuid())
+  tenantId      String
+  unionId       String
+  employeeId    String
+  position      String
+  appointedDate DateTime
+  resignedDate  DateTime?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  union    UnionRegistry @relation(fields: [unionId], references: [id], onDelete: Cascade)
+  employee Employee      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, unionId])
+  @@index([employeeId])
+}
+
+model UnionMember {
+  id           String    @id @default(uuid())
+  tenantId     String
+  unionId      String
+  employeeId   String
+  joinedDate   DateTime
+  resignedDate DateTime?
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  union    UnionRegistry @relation(fields: [unionId], references: [id], onDelete: Cascade)
+  employee Employee      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, unionId, employeeId])
+  @@index([tenantId, unionId])
+  @@index([employeeId])
 }
 
 model TrainingParticipant {

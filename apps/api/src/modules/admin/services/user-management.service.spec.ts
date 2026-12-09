@@ -78,7 +78,9 @@ describe('UserManagementService', () => {
     it('creates user, assigns roles and emits audit', async () => {
       prisma.user.findUnique.mockResolvedValue(null);
       prisma.employee.findFirst.mockResolvedValue(null);
-      prisma.role.findMany.mockResolvedValue([{ id: 'role-hr', tenantId: 'default' }]);
+      prisma.role.findMany.mockResolvedValue([
+        { id: 'role-hr', tenantId: 'default', rolePermissions: [] },
+      ]);
       prisma.user.create.mockResolvedValue(mockUser);
 
       const result = await service.create(

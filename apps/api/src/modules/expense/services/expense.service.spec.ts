@@ -42,14 +42,18 @@ describe('ExpenseService', () => {
     },
     expenseItem: {
       findMany: jest.fn(),
+      findFirst: jest.fn().mockResolvedValue(null),
       create: jest.fn(),
     },
     user: { findUnique: jest.fn() },
     employee: { findUnique: jest.fn() },
     receiptAttachment: { findMany: jest.fn() },
-    expensePolicy: { findMany: jest.fn(), findFirst: jest.fn(), create: jest.fn(), findUnique: jest.fn() },
+    expensePolicy: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn(), create: jest.fn(), findUnique: jest.fn() },
     expensePolicyItem: { createMany: jest.fn() },
     expenseClaimHistory: { create: jest.fn() },
+    employment: { findFirst: jest.fn().mockResolvedValue(null) },
+    workflowInstance: { findFirst: jest.fn().mockResolvedValue(null) },
+    workflowApproval: { create: jest.fn() },
   };
 
   const mockClaim = {
@@ -61,6 +65,7 @@ describe('ExpenseService', () => {
     status: RequestStatus.PENDING,
     submittedAt: new Date(),
     paidAt: null,
+    paymentChannel: 'MANUAL',
     items: [{ id: 'item-1', amount: { toNumber: () => 100 } }],
   };
 
@@ -81,7 +86,13 @@ describe('ExpenseService', () => {
 
   describe('create', () => {
     it('should create a claim with computed total', async () => {
-      const dto: any = { title: 'Travel', items: [{ amount: 50 }, { amount: 50 }] };
+      const dto: any = {
+        title: 'Travel',
+        items: [
+          { amount: 50, receiptUrl: 'http://x/r1.jpg' },
+          { amount: 50, receiptUrl: 'http://x/r2.jpg' },
+        ],
+      };
       mockPrisma.expenseClaim.create.mockResolvedValue({ ...mockClaim, totalAmount: 100 });
 
       const result = await service.create('default', 'emp-1', dto);
@@ -352,6 +363,7 @@ describe('ExpenseService', () => {
       expect(mockPrisma.expensePolicy.findMany).toHaveBeenCalledWith({
         where: { tenantId: 'default' },
         orderBy: { effectiveFrom: 'desc' },
+        include: { items: true },
       });
     });
 
@@ -363,6 +375,7 @@ describe('ExpenseService', () => {
       expect(mockPrisma.expensePolicy.findMany).toHaveBeenCalledWith({
         where: { tenantId: 'default', isActive: true },
         orderBy: { effectiveFrom: 'desc' },
+        include: { items: true },
       });
     });
   });

@@ -24,6 +24,19 @@ export class BankTransferController {
     return this.formatter.getSupportedBanks();
   }
 
+  @Get('batches')
+  @ApiOperation({ summary: 'List generated bank transfer batches for the tenant' })
+  listBatches(@TenantId() tenantId: string) {
+    return this.payrollRunService.listBankTransferBatches(tenantId);
+  }
+
+  @Get('batches/:id')
+  @ApiParam({ name: 'id' })
+  @ApiOperation({ summary: 'Get one bank transfer batch' })
+  getBatch(@TenantId() tenantId: string, @Param('id') id: string) {
+    return this.payrollRunService.findBankTransferBatch(tenantId, id);
+  }
+
   @Post('preview/:bankCode')
   @ApiOperation({ summary: 'Preview transfer file for a specific bank' })
   @ApiParam({ name: 'bankCode', enum: ['BCA', 'BRI', 'MANDIRI', 'BNI', 'PERMATA', 'CIMB'] })

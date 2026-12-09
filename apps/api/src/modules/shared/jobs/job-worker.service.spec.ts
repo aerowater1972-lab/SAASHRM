@@ -13,6 +13,7 @@ describe('JobWorkerService', () => {
     jobQueue: {
       findFirst: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
   };
 
@@ -62,10 +63,10 @@ describe('JobWorkerService', () => {
       service.onModuleInit();
       await new Promise((r) => setImmediate(r));
 
-      expect(mockPrisma.jobQueue.update).toHaveBeenNthCalledWith(1,
+      expect(mockPrisma.jobQueue.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({ data: expect.objectContaining({ status: JobStatus.PROCESSING }) }));
       expect(handler.handle).toHaveBeenCalledWith(expect.objectContaining({ id: 'job-1' }));
-      expect(mockPrisma.jobQueue.update).toHaveBeenNthCalledWith(2,
+      expect(mockPrisma.jobQueue.update).toHaveBeenCalledWith(
         expect.objectContaining({ data: expect.objectContaining({ status: JobStatus.COMPLETED }) }));
     });
 

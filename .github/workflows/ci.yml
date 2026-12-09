@@ -76,6 +76,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Check API contract
         run: npm run contract
@@ -193,7 +197,7 @@ jobs:
       - name: Start API and web
         run: |
           (node apps/api/dist/main > /tmp/api.log 2>&1 &)
-          (npx next start apps/web -p 3001 > /tmp/web.log 2>&1 &)
+          (cd apps/web && npx next start -p 3001 > /tmp/web.log 2>&1 &)
           for i in $(seq 1 60); do
             curl -sf http://localhost:3000/api/v1/health && curl -sf http://localhost:3001/login && break
             sleep 2

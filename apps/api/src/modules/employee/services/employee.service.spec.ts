@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException, ConflictException } from '@nestjs/common';
 import { EmployeeService } from './employee.service';
 import { PrismaService } from '@common/prisma/prisma.service';
+import { BillingService } from '@modules/billing/services/billing.service';
 import { EmployeeStatus } from '@prisma/client';
 
 describe('EmployeeService', () => {
@@ -55,6 +56,7 @@ describe('EmployeeService', () => {
       providers: [
         EmployeeService,
         { provide: PrismaService, useValue: mockPrisma },
+        { provide: BillingService, useValue: { assertEmployeeQuota: jest.fn().mockResolvedValue(undefined), assertStorageQuota: jest.fn().mockResolvedValue(undefined) } },
       ],
     }).compile();
 

@@ -754,6 +754,23 @@ export class RunService {
     };
   }
 
+  async listBankTransferBatches(tenantId: string) {
+    return this.prisma.bankTransferBatch.findMany({
+      where: { run: { tenantId } },
+      include: { run: { include: { period: true } } },
+      orderBy: { generatedAt: 'desc' },
+    });
+  }
+
+  async findBankTransferBatch(tenantId: string, id: string) {
+    const batch = await this.prisma.bankTransferBatch.findFirst({
+      where: { id, run: { tenantId } },
+      include: { run: { include: { period: true } } },
+    });
+    if (!batch) throw new NotFoundException('Bank transfer batch not found');
+    return batch;
+  }
+
   async generatePayslips(tenantId: string, id: string) {
     const run = await this.findOne(tenantId, id);
     const payslips = await this.prisma.payslip.findMany({

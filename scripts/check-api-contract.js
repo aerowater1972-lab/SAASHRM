@@ -46,6 +46,61 @@ function backendRoutes() {
   return routes;
 }
 
+// Resolve simple string constants (e.g. `const BASE = '/admin/platform/billing'`)
+// so template literals like `${BASE}/plans` are checked against the real path.
+function extractConsts(src) {
+  const out = {};
+  const re = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(['"`])([^'"`]*)\2/g;
+  let m;
+  while ((m = re.exec(src)) !== null) out[m[1]] = m[3];
+  return out;
+}
+
+// Read a JS string/template literal starting at `i`, including `${...}`
+// expressions with nested braces/strings. Returns null if not a literal.
+function readStringLiteral(src, i) {
+  const quote = src[i];
+  if (quote !== '`' && quote !== '"' && quote !== "'") return null;
+  let out = '';
+  let j = i + 1;
+  while (j < src.length) {
+    const c = src[j];
+    if (c === '\\') {
+      out += src[j] + (src[j + 1] || '');
+      j += 2;
+      continue;
+    }
+    if (c === quote) {
+      j++;
+      break;
+    }
+    if (quote === '`' && c === '$' && src[j + 1] === '{') {
+      let depth = 1;
+      out += '${';
+      j += 2;
+      while (j < src.length && depth > 0) {
+        const d = src[j];
+        if (d === '{') depth++;
+        else if (d === '}') depth--;
+        out += d;
+        j++;
+      }
+      continue;
+    }
+    out += c;
+    j++;
+  }
+  return { value: out, end: j };
+}
+function expandConsts(p, consts) {
+  let prev;
+  do {
+    prev = p;
+    p = p.replace(/\$\{([A-Za-z_$][\w$]*)\}/g, (all, name) => (name in consts ? consts[name] : all));
+  } while (p !== prev);
+  return p;
+}
+
 // ---- frontend: api.*() calls + raw fetch to /api/v1 ----
 function frontendCalls() {
   const calls = [];
@@ -53,9 +108,14 @@ function frontendCalls() {
   for (const f of files) {
     const src = fs.readFileSync(f, 'utf8');
     const rel = path.relative(ROOT, f);
-    const re = /api\.(get|post|put|delete|patch)(?:<[^;()]*>)?\(\s*[`'"]([^`'"]+)[`'"]/g;
+    const consts = extractConsts(src);
+    const re = /api\.(get|post|put|delete|patch)(?:<[^;()]*>)?\(\s*/g;
     let m;
-    while ((m = re.exec(src)) !== null) calls.push({ method: m[1].toUpperCase(), path: m[2].split('?')[0], file: rel });
+    while ((m = re.exec(src)) !== null) {
+      const lit = readStringLiteral(src, m.index + m[0].length);
+      if (!lit) continue;
+      calls.push({ method: m[1].toUpperCase(), path: expandConsts(lit.value, consts), file: rel });
+    }
     const rf = /fetch\(\s*[`'"]([^`'"]*\/api\/v1[^`'"]*)[`'"]/g;
     while ((m = rf.exec(src)) !== null) {
       calls.push({ method: 'FETCH', path: m[1].split('?')[0].replace(/^.*\/api\/v1/, '') || '/', file: rel });
@@ -65,13 +125,32 @@ function frontendCalls() {
 }
 
 function segs(p) {
-  p = p.replace(/\$\{[^}]*\}?/g, (m, off, str) => {
-    const before = str[off - 1];
-    const after = str[off + m.length] || '';
-    if (before === '/' && (after === '/' || after === '' || after === '?')) return ':param';
-    return '';
-  });
-  return p.split('?')[0].split('/').filter(Boolean);
+  let out = '';
+  for (let i = 0; i < p.length; i++) {
+    if (p[i] !== '$' || p[i + 1] !== '{') {
+      out += p[i];
+      continue;
+    }
+    // Balanced scan of the `${...}` expression (may contain nested braces).
+    let depth = 1;
+    let j = i + 2;
+    while (j < p.length && depth > 0) {
+      if (p[j] === '{') depth++;
+      else if (p[j] === '}') depth--;
+      j++;
+    }
+    const expr = p.slice(i + 2, j - 1);
+    const before = out.slice(-1);
+    const after = p[j] || '';
+    const isQuery = /\?/.test(expr) || /^(qs|query|querystring|search|searchparams|params)$/i.test(expr.trim());
+    // A whole path segment (e.g. `/employee/${id}`) becomes `:param`; suffix
+    // interpolations (e.g. `history${qs}`) are dropped.
+    if (!isQuery && before === '/' && (after === '/' || after === '' || after === '?' || after === '$')) {
+      out += ':param';
+    }
+    i = j - 1;
+  }
+  return out.split('?')[0].split('/').filter(Boolean);
 }
 function isParam(s) { return s.startsWith(':'); }
 function matchPath(fe, be) {

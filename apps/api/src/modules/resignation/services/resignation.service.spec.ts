@@ -63,6 +63,18 @@ describe('ResignationService', () => {
     severanceCase: {
       findFirst: jest.fn(),
     },
+    user: {
+      findUnique: jest.fn().mockResolvedValue(null),
+    },
+    employee: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
+    leaveRequest: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
+    employeeMedical: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
   };
 
   const mockResignation = {

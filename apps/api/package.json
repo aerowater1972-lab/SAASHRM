@@ -7,8 +7,8 @@
     "dev": "nest start --watch",
     "start:prod": "node dist/main",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\"",
-    "test": "node --localstorage-file=\"%TEMP%\\jest-localstorage\" node_modules/jest/bin/jest.js",
-    "test:e2e": "node --localstorage-file=\"%TEMP%\\jest-localstorage\" node_modules/jest/bin/jest.js --config ./test/jest-e2e.json",
+    "test": "node scripts/run-jest.js",
+    "test:e2e": "node scripts/run-jest.js --config ./test/jest-e2e.json",
     "openapi": "node dist/main"
   },
   "dependencies": {

@@ -1,10 +1,14 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import { TenantService } from './tenant.service';
 import { PrismaService } from '@common/prisma/prisma.service';
+import { BillingService } from '@modules/billing/services/billing.service';
+import { MailService } from '@modules/integrations/services/mail.service';
 
 describe('TenantService - Hierarchy', () => {
   let service: TenantService;
   const mockPrisma: any = {
+    $transaction: jest.fn().mockImplementation(async (cb: any) => cb(mockPrisma)),
     tenant: {
       findUnique: jest.fn(),
       findFirst: jest.fn(),
@@ -12,11 +16,33 @@ describe('TenantService - Hierarchy', () => {
       create: jest.fn(),
       update: jest.fn(),
     },
+    tenantEntity: {
+      create: jest.fn().mockResolvedValue({ id: 'entity-1', code: 'HQ' }),
+    },
+    tenantBranding: {
+      create: jest.fn().mockResolvedValue({}),
+    },
+    leaveType: {
+      createMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
+    role: {
+      findMany: jest.fn().mockResolvedValue([]),
+      create: jest.fn().mockResolvedValue({ id: 'role-1' }),
+    },
+    user: {
+      findFirst: jest.fn(),
+    },
   };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [TenantService, { provide: PrismaService, useValue: mockPrisma }],
+      providers: [
+        TenantService,
+        { provide: PrismaService, useValue: mockPrisma },
+        { provide: BillingService, useValue: { assignSubscription: jest.fn() } },
+        { provide: MailService, useValue: { sendMail: jest.fn() } },
+        { provide: ConfigService, useValue: { get: jest.fn() } },
+      ],
     }).compile();
     service = module.get<TenantService>(TenantService);
   });

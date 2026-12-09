@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { KMSClient } from '@aws-sdk/client-kms';
+import { createCipheriv, createDecipheriv, randomBytes } from 'crypto';
 import { KMS_KEY_ID } from './kms.constants';
 
 @Injectable()
@@ -20,9 +21,8 @@ export class AWSKmsService {
    */
   async unwrapDataKey(encryptedDEK: Buffer): Promise<Buffer> {
     try {
-      // @ts-ignore - SDK type version mismatch
       const result: any = await this.kmsClient.send({
-        // @ts-ignore - SDK type version mismatch
+        // @ts-expect-error - SDK type version mismatch
         OperationName: 'UnwrapKey',
         KeyId: KMS_KEY_ID,
         CiphertextBlob: encryptedDEK,
@@ -53,9 +53,8 @@ export class AWSKmsService {
    */
   async generateDataKey(): Promise<{ plaintextDEK: Buffer; encryptedDEK: Buffer; keyId: string; keyVersionId: string }> {
     try {
-      // @ts-ignore - SDK type version mismatch
       const result: any = await this.kmsClient.send({
-        // @ts-ignore - SDK type version mismatch
+        // @ts-expect-error - SDK type version mismatch
         OperationName: 'GenerateDataKey',
         KeyId: KMS_KEY_ID,
         KeySpec: 'AES_256',
@@ -102,11 +101,11 @@ export class AWSKmsService {
     try {
       const dek = await this.unwrapDataKey(encryptedDEK);
 
-      const iv = require('crypto').randomBytes(12); // 12 bytes for GCM
+      const iv = randomBytes(12); // 12 bytes for GCM
 
-      const cipher = require('crypto').createCipheriv('aes-256-gcm', dek, iv);
+      const cipher = createCipheriv('aes-256-gcm', dek, iv);
 
-      let encrypted = Buffer.concat([cipher.update(templateBuffer), cipher.final()]);
+      const encrypted = Buffer.concat([cipher.update(templateBuffer), cipher.final()]);
       const authTag = Buffer.from(cipher.getAuthTag());
 
       return {
@@ -137,11 +136,10 @@ export class AWSKmsService {
     try {
       const dek = await this.unwrapDataKey(encryptedDEK);
 
-      const decipher = require('crypto').createDecipheriv('aes-256-gcm', dek, iv);
-      // @ts-ignore - setAuthTag method type
-      ;(decipher as any).setAuthTag(authTag);
+      const decipher = createDecipheriv('aes-256-gcm', dek, iv);
+      (decipher as any).setAuthTag(authTag);
 
-      let decrypted = Buffer.concat([decipher.update(encryptedTemplate), decipher.final()]);
+      const decrypted = Buffer.concat([decipher.update(encryptedTemplate), decipher.final()]);
 
       return decrypted;
     } catch (error) {

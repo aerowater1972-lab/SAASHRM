@@ -169,7 +169,7 @@ export async function fetchSalaryComponent(id: string): Promise<SalaryComponent>
 }
 
 export async function fetchBankTransferBatches(): Promise<BankTransferBatch[]> {
-  return api.get<BankTransferBatch[]>('/payroll/bank-transfers');
+  return api.get<BankTransferBatch[]>('/payroll/bank-transfer/batches');
 }
 
 // --- Flip disbursement (PD-05: status dashboard live, PD-04: retry) ---
@@ -210,7 +210,7 @@ export async function refreshFlipDisbursement(id: string): Promise<FlipDisbursem
 }
 
 export async function fetchBankTransferBatch(id: string): Promise<BankTransferBatch> {
-  return api.get<BankTransferBatch>(`/payroll/bank-transfers/${id}`);
+  return api.get<BankTransferBatch>(`/payroll/bank-transfer/batches/${id}`);
 }
 
 export async function createTaxConfig(data: Record<string, unknown>): Promise<TaxConfig> {
